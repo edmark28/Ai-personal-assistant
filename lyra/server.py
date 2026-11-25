@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from . import config, scheduler, store, voice
 from .brain import brain
-from .tools import finance, location, mail, news, pc, social, tasks, weather
+from .tools import finance, gcal, location, mail, music, news, pc, social, tasks, weather
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("lyra")
@@ -98,6 +98,7 @@ async def hud():
         "tasks": tasks.list_tasks,
         "finance": finance.summary,
         "tiktok": social.tiktok_overview,
+        "calendar": gcal.upcoming,
     }
     results = await asyncio.gather(*(asyncio.to_thread(_safe, f) for f in jobs.values()))
     data = dict(zip(jobs, results))
@@ -119,6 +120,25 @@ def alert_spoken(alert_id: str):
             a["speak"] = False
     store.save("alerts", alerts)
     return {"ok": True}
+
+
+@app.get("/api/spotify")
+async def spotify_now():
+    return await asyncio.to_thread(_safe, music.now_playing)
+
+
+class SpotifyIn(BaseModel):
+    action: str
+    value: int | None = None
+
+
+@app.post("/api/spotify")
+async def spotify_control(body: SpotifyIn):
+    try:
+        msg = await asyncio.to_thread(music.control, body.action, body.value)
+        return {"ok": True, "message": msg}
+    except Exception as e:
+        return JSONResponse({"ok": False, "message": str(e)[:200]}, status_code=400)
 
 
 @app.post("/api/tasks/{task_id}/done")

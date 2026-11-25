@@ -7,7 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from . import config, store
 from .brain import brain
-from .tools import finance, mail, pc, phone
+from .tools import finance, gcal, mail, pc, phone
 
 log = logging.getLogger("lyra.scheduler")
 sched = BackgroundScheduler()
@@ -88,11 +88,37 @@ def watch() -> None:
         push_alert(phone.call_me(summary), "info", speak=False)
 
 
+# --- Calendar reminders ----------------------------------------------------
+def remind_events() -> None:
+    try:
+        soon = gcal.starting_soon(config.EVENT_REMINDER_MIN)
+    except Exception as e:
+        log.warning("calendar reminder check failed: %s", e)
+        return
+    state = store.load("reminded_events", {})
+    now = time.time()
+    state = {k: v for k, v in state.items() if now - v < 86400}
+    for ev in soon:
+        key = f"{ev['id']}|{ev['start']}"
+        if key in state:
+            continue
+        state[key] = now
+        mins = max(1, round((gcal._parse(ev["start"]).timestamp() - now) / 60))
+        where = f" at {ev['location']}" if ev["location"] else ""
+        text = f"Heads up, {ev['title']}{where} starts in {mins} minute{'s' if mins != 1 else ''}."
+        push_alert(text, "warn")
+        if config.CALL_FOR_EVENTS:
+            phone.call_me(text)
+    store.save("reminded_events", state)
+
+
 def start() -> None:
     hh, mm = config.DAILY_REPORT_TIME.split(":")
     sched.add_job(run_daily_report, "cron", hour=int(hh), minute=int(mm), id="daily_report",
                   misfire_grace_time=3600, coalesce=True)
     sched.add_job(watch, "interval", minutes=config.WATCH_INTERVAL_MIN, id="watch",
+                  max_instances=1, coalesce=True)
+    sched.add_job(remind_events, "interval", minutes=1, id="event_reminders",
                   max_instances=1, coalesce=True)
     sched.start()
     log.info("Scheduler started: report at %s, watcher every %s min",

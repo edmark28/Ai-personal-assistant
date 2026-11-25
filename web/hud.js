@@ -67,6 +67,7 @@
   async function speak(text) {
     if (muted || !text) { setState("idle"); return; }
     setState("speaking");
+    duck();
     try {
       const r = await api("/api/tts", { method: "POST", body: JSON.stringify({ text }) });
       if (r.status === 204) throw new Error("browser voice");
@@ -82,6 +83,7 @@
         speechSynthesis.speak(u);
       });
     }
+    unduck();
     if (state === "speaking") setState("idle");
   }
 
@@ -92,6 +94,7 @@
     if (!text || busy) return;
     busy = true;
     stopSpeaking();
+    duck();
     addMsg("user", text);
     setState("thinking");
     try {
@@ -104,7 +107,7 @@
     } catch (e) {
       addMsg("ai", "I lost connection to my core. Is the server running?");
       setState("idle");
-    } finally { busy = false; }
+    } finally { busy = false; unduck(); refreshMusic(); }
   }
 
   $("chatForm").addEventListener("submit", (e) => {
@@ -186,6 +189,7 @@
     if (ptt) return;
     stopSpeaking();
     ptt = true; pttBuffer = ""; lastInterim = "";
+    duck();
     $("pttBtn").classList.add("active"); setState("listening");
     startRec();
   }
@@ -197,6 +201,7 @@
       ptt = false; pttBuffer = ""; $("interim").textContent = "";
       if (!wakeOn() && rec) rec.stop();
       if (text) send(text); else setState("idle");
+      unduck();
     }, 650);
   }
   $("pttBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); pttDown(); });
@@ -419,6 +424,89 @@
     }
   }
 
+  function renderCalendar(c) {
+    if (!c || c.error) { $("calList").innerHTML = `<div class="empty">Calendar error: ${esc(c?.error)}</div>`; return; }
+    if (!c.configured) { $("calList").innerHTML = unconfigured("Google Calendar", "Run <code>python scripts/google_auth.py</code>."); return; }
+    $("calCount").textContent = c.events.length || "";
+    if (!c.events.length) { $("calList").innerHTML = `<div class="empty">Nothing scheduled in the next two days.</div>`; return; }
+    const now = Date.now(), dayKey = (d) => d.toDateString();
+    const today = dayKey(new Date()), tomorrow = dayKey(new Date(now + 864e5));
+    let lastDay = "", nextMarked = false, html = "";
+    for (const e of c.events.slice(0, 7)) {
+      const s = new Date(e.all_day ? e.start + "T00:00" : e.start), en = new Date(e.all_day ? e.end + "T00:00" : e.end);
+      const dk = dayKey(s);
+      if (dk !== lastDay) {
+        lastDay = dk;
+        html += `<li class="day">${dk === today ? "Today" : dk === tomorrow ? "Tomorrow" : s.toLocaleDateString([], { weekday: "long" })}</li>`;
+      }
+      const isNow = s <= now && now < en;
+      const isNext = !isNow && !nextMarked && s > now && !e.all_day;
+      if (isNext) nextMarked = true;
+      const t = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const mins = Math.round((s - now) / 60000);
+      const rel = isNow ? "now" : isNext && mins < 180 ? `in ${mins < 60 ? mins + "m" : Math.round(mins / 6) / 10 + "h"}` : "";
+      html += `<li class="${isNow ? "now" : isNext ? "next" : ""}">
+        <span class="when">${e.all_day ? "All day" : `${t(s)} – ${t(en)}`}${rel ? `<em>${rel}</em>` : ""}</span>
+        <span class="what">${esc(e.title)}</span>${e.location ? `<span class="where">${esc(e.location)}</span>` : ""}</li>`;
+    }
+    $("calList").innerHTML = html;
+  }
+
+  /* Spotify: now playing, controls, and ducking while Lyra talks */
+  let music = null, musicAt = 0;
+  const DUCK_VOL = 20;
+  let duckDepth = 0, duckRestore = null;
+  async function musicCmd(action, value) {
+    const r = await fetch("/api/spotify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok && action !== "volume") addMsg("ai", j.message || "Spotify didn't respond.");
+    return j;
+  }
+  function duck() {
+    if (duckDepth++ > 0) return;
+    if (!music?.playing || music.volume == null || music.volume <= DUCK_VOL) return;
+    duckRestore = music.volume;
+    musicCmd("volume", DUCK_VOL);
+  }
+  async function unduck() {
+    duckDepth = Math.max(0, duckDepth - 1);
+    if (duckDepth > 0 || duckRestore == null) return;
+    const v = duckRestore; duckRestore = null;
+    try { // don't undo a volume change she made on purpose
+      const cur = await (await api("/api/spotify")).json();
+      if (cur.volume === DUCK_VOL) await musicCmd("volume", v);
+    } catch {}
+  }
+  function renderMusic() {
+    const m = music, el = $("pMusic");
+    const on = m && m.configured && !m.error;
+    el.classList.toggle("off", !on || !m.track);
+    el.classList.toggle("playing", !!(on && m.playing));
+    if (!on) {
+      $("musTrack").textContent = m?.error ? "Spotify unavailable" : "Not connected";
+      $("musArtist").innerHTML = m?.error ? esc(m.error) : "Run <code>python scripts/spotify_auth.py</code>";
+      return;
+    }
+    $("musTrack").textContent = m.track || "Nothing playing";
+    $("musArtist").textContent = m.track ? `${m.artist} · ${m.album}` : `Say "${cfg.name}, play some music"`;
+    $("musDevice").textContent = m.device ? `· ${m.device}` : "";
+    $("musArt").style.backgroundImage = m.art ? `url("${m.art}")` : "";
+    $("musIcon").setAttribute("d", m.playing ? "M6 5h4v14H6zm8 0h4v14h-4z" : "M8 5v14l11-7z");
+    const prog = m.progress_ms + (m.playing ? Date.now() - musicAt : 0);
+    $("musBar").style.width = m.duration_ms ? `${Math.min(100, (100 * prog) / m.duration_ms)}%` : "0";
+  }
+  async function refreshMusic() {
+    try { music = await (await api("/api/spotify")).json(); musicAt = Date.now(); } catch { music = null; }
+    renderMusic();
+  }
+  document.querySelectorAll("[data-mus]").forEach((b) => b.addEventListener("click", async () => {
+    const a = b.dataset.mus;
+    const action = a === "toggle" ? (music?.playing ? "pause" : "resume") : a;
+    const r = await musicCmd(action);
+    if (a === "like" && r.ok) { b.classList.add("liked"); setTimeout(() => b.classList.remove("liked"), 2500); }
+    setTimeout(refreshMusic, 400);
+  }));
+
   let latestReport = null;
   function renderReport(r) { latestReport = r; }
 
@@ -427,7 +515,7 @@
       const d = await (await api("/api/hud")).json();
       $("dotNet").className = "dot on";
       renderLocation(d.location); renderWeather(d.weather); renderMail(d.mail); renderTasks(d.tasks);
-      renderFinance(d.finance); renderSocial(d.tiktok); renderNews(d.news); renderAlerts(d.alerts); renderReport(d.report);
+      renderFinance(d.finance); renderSocial(d.tiktok); renderCalendar(d.calendar); renderNews(d.news); renderAlerts(d.alerts); renderReport(d.report);
     } catch { $("dotNet").className = "dot err"; }
   }
 
@@ -498,7 +586,9 @@
     try { if (localStorage.getItem("lyra.wake") === "0") $("wakeToggle").checked = false; } catch {}
     updateHint();
     refreshHud(); refreshPc();
+    refreshMusic();
     setInterval(refreshHud, 60000); setInterval(refreshPc, 3000);
+    setInterval(refreshMusic, 5000); setInterval(renderMusic, 1000);
     if ("speechSynthesis" in window) speechSynthesis.getVoices();
   }
 

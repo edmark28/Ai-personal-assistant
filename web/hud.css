@@ -244,6 +244,41 @@ body[data-state="speaking"] .state { color: var(--pink); text-shadow: 0 0 12px v
 .briefing-card { width: min(720px, 100%); max-height: 80vh; overflow: auto; }
 .brief-text { font-size: 17px; line-height: 1.55; white-space: pre-wrap; }
 
+/* Schedule timeline */
+.timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 1px solid var(--line-strong); display: grid; gap: 8px; }
+.timeline li { position: relative; padding: 2px 0 2px 8px; }
+.timeline li::before { content: ""; position: absolute; left: -19px; top: 8px; width: 8px; height: 8px; transform: rotate(45deg);
+  border: 1px solid var(--cyan); background: var(--bg); }
+.timeline li.now::before { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px var(--green); }
+.timeline li.next::before { background: var(--cyan); box-shadow: var(--glow); }
+.timeline .when { font: 600 12px var(--mono); color: var(--cyan-soft); }
+.timeline .when em { font-style: normal; color: var(--muted); margin-left: 6px; }
+.timeline li.now .when { color: var(--green); }
+.timeline .what { font-weight: 600; font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline .where { font-size: 12px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline .day { margin-left: -4px; list-style: none; font: 600 10px var(--display); letter-spacing: .25em; color: var(--muted); text-transform: uppercase; padding-top: 4px; }
+.timeline .day::before { display: none; }
+
+/* Now playing */
+.music { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: center; padding: 12px 16px; }
+.mus-art { width: 56px; height: 56px; border: 1px solid var(--line-strong); background: rgba(63,224,255,.06) center/cover no-repeat;
+  box-shadow: 0 0 14px rgba(63,224,255,.25); }
+.music.playing .mus-art { animation: glowbeat 1.6s ease-in-out infinite; }
+@keyframes glowbeat { 50% { box-shadow: 0 0 24px rgba(77,255,180,.55); } }
+.mus-info { min-width: 0; }
+.mus-info label #musDevice { color: var(--green); letter-spacing: .05em; text-transform: none; margin-left: 6px; }
+.mus-track { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus-artist { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus-progress { height: 3px; background: rgba(63,224,255,.12); margin-top: 6px; border-radius: 2px; overflow: hidden; }
+.mus-progress div { height: 100%; width: 0; background: var(--green); box-shadow: 0 0 6px var(--green); transition: width 1s linear; }
+.mus-ctrl { display: flex; gap: 6px; align-items: center; }
+.mus-ctrl button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: transparent; cursor: pointer; display: grid; place-items: center; }
+.mus-ctrl button svg { width: 16px; fill: var(--cyan); }
+.mus-ctrl button:hover { background: rgba(63,224,255,.12); }
+.mus-ctrl button.main { width: 42px; height: 42px; border-color: var(--cyan); }
+.mus-ctrl button.liked svg { fill: var(--pink); }
+.music.off .mus-ctrl { opacity: .35; pointer-events: none; }
+
 /* Responsive */
 @media (max-width: 1150px) {
   .hud { grid-template-columns: 1fr 1fr; }
@@ -256,4 +291,7 @@ body[data-state="speaking"] .state { color: var(--pink); text-shadow: 0 0 12px v
   .clock-time { font-size: 22px; }
   .rings { grid-template-columns: repeat(2, 1fr); max-width: 260px; margin-inline: auto; }
   .ticker-label { margin-left: 16px; }
+  .music { grid-template-columns: 48px 1fr; }
+  .mus-art { width: 48px; height: 48px; }
+  .mus-ctrl { grid-column: 1 / -1; justify-content: center; }
 }

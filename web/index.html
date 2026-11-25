@@ -56,8 +56,13 @@
         <div id="wxForecast" class="forecast"></div>
       </article>
 
+      <article class="panel" id="pCalendar">
+        <h2><span>02</span>Schedule <em id="calCount" class="tag"></em></h2>
+        <ul id="calList" class="timeline"></ul>
+      </article>
+
       <article class="panel" id="pSystem">
-        <h2><span>02</span>System <em id="sysHost" class="tag"></em></h2>
+        <h2><span>03</span>System <em id="sysHost" class="tag"></em></h2>
         <div class="rings">
           <div class="ring" data-ring="cpu"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" cx="50" cy="50" r="42"/></svg><div class="ring-v"><b>--</b><label>CPU</label></div></div>
           <div class="ring" data-ring="ram"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" cx="50" cy="50" r="42"/></svg><div class="ring-v"><b>--</b><label>RAM</label></div></div>
@@ -76,6 +81,22 @@
         <div class="orb-label">
           <div id="stateText" class="state">STANDBY</div>
           <div id="hintText" class="hint">Say "Lyra" or hold SPACE to talk</div>
+        </div>
+      </div>
+
+      <div class="panel music" id="pMusic">
+        <div id="musArt" class="mus-art"></div>
+        <div class="mus-info">
+          <label>Spotify <span id="musDevice"></span></label>
+          <div id="musTrack" class="mus-track">Not connected</div>
+          <div id="musArtist" class="mus-artist muted"></div>
+          <div class="mus-progress"><div id="musBar"></div></div>
+        </div>
+        <div class="mus-ctrl">
+          <button data-mus="previous" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+          <button data-mus="toggle" id="musPlay" class="main" title="Play / pause"><svg viewBox="0 0 24 24"><path id="musIcon" d="M8 5v14l11-7z"/></svg></button>
+          <button data-mus="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+          <button data-mus="like" title="Save to Liked Songs"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 4.5 7 4.5c2 0 3.6 1 5 2.8 1.4-1.8 3-2.8 5-2.8 3.8 0 6 3.8 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg></button>
         </div>
       </div>
 
@@ -101,17 +122,17 @@
     <!-- RIGHT -->
     <section class="col">
       <article class="panel" id="pMail">
-        <h2><span>03</span>Comms <em id="mailCount" class="tag">0</em></h2>
+        <h2><span>04</span>Comms <em id="mailCount" class="tag">0</em></h2>
         <ul id="mailList" class="list"></ul>
       </article>
 
       <article class="panel" id="pTasks">
-        <h2><span>04</span>Directives <em id="taskCount" class="tag">0</em></h2>
+        <h2><span>05</span>Directives <em id="taskCount" class="tag">0</em></h2>
         <ul id="taskList" class="list"></ul>
       </article>
 
       <article class="panel" id="pFinance">
-        <h2><span>05</span>Finance <em id="finMonth" class="tag"></em></h2>
+        <h2><span>06</span>Finance <em id="finMonth" class="tag"></em></h2>
         <div class="fin-top">
           <div><label>Spent</label><b id="finSpent">--</b></div>
           <div><label>Income</label><b id="finIncome">--</b></div>
@@ -123,7 +144,7 @@
       </article>
 
       <article class="panel" id="pSocial">
-        <h2><span>06</span>Social · TikTok</h2>
+        <h2><span>07</span>Social · TikTok</h2>
         <div id="social"></div>
       </article>
     </section>

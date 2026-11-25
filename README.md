@@ -24,6 +24,8 @@ daily briefing, and she **phones you** when something important comes up.
 | ✅ Tasks | A voice-managed to-do list. Click a task in the HUD to complete it. |
 | 💰 Finance | Monthly spending, income, budget and categories from a CSV. Log expenses by voice ("I spent 250 on lunch"). |
 | 🖥️ PC status | CPU, RAM, disk, GPU, temperatures, battery, network, and top processes. |
+| 📅 Google Calendar | "What's my day look like?", "Am I free Thursday at 3?", "Book lunch with Anna tomorrow at 12:30", "Move my dentist to 5pm". The Schedule panel shows a live timeline, and she gives you a spoken heads-up 10 minutes before each event. |
+| 🎵 Spotify | "Play Midnight City", "Play my Chill playlist", "Pause", "Skip", "Volume 40", "Queue some Taylor Swift", "Like this song". The HUD has a Now Playing bar with controls, and the music **automatically gets quieter while Lyra talks or while you hold push-to-talk**. |
 | 📱 TikTok | Followers (with daily change), likes, and views/likes/comments/shares on recent videos. |
 | 📋 Daily briefing | Generated every morning at `DAILY_REPORT_TIME`. Shown in the HUD, readable aloud, and optionally delivered by phone call. |
 | 📞 Calls you | Every 10 min she checks for important email (Claude triage plus your VIP senders/keywords), PC trouble and budget overruns. Truly important items get a **phone call** through Twilio. Quiet hours and a cooldown prevent spam. |
@@ -53,6 +55,24 @@ inbox read-only, so checking mail never marks anything as read.
 verified numbers), then set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` and
 `MY_PHONE_NUMBER` (E.164 format, e.g. `+639171234567`). Ask "Lyra, call me" to test it.
 
+**Google Calendar:**
+1. In the [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
+2. Under *OAuth consent screen*, choose **External** and add your own Gmail address as a **test user**.
+3. Under *Credentials*, choose **Create credentials → OAuth client ID → Desktop app**, download the JSON and save it as
+   `data/google_credentials.json`.
+4. Run `python scripts/google_auth.py` and approve access in the browser.
+
+To get a phone call for events as well as the spoken reminder, set `CALL_FOR_EVENTS=true`. `EVENT_REMINDER_MIN` sets
+how many minutes ahead she warns you.
+
+**Spotify:**
+1. Create an app at the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and select *Web API*.
+2. In the app settings, add the redirect URI `http://127.0.0.1:8888/callback` exactly as written.
+3. Put `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in `.env`, then run `python scripts/spotify_auth.py`.
+
+Spotify only allows playback control (play/pause/skip/volume) on **Premium** accounts. Keep the Spotify app open on
+your PC or phone. If nothing is playing, Lyra wakes up your PC's Spotify first.
+
 **TikTok:** create an app at https://developers.tiktok.com, add *Login Kit* with the scopes
 `user.info.basic`, `user.info.stats` and `video.list`, set the three `TIKTOK_*` values, then run
 `python scripts/tiktok_auth.py` once. Note that TikTok's official API exposes your profile and video stats only.
@@ -75,6 +95,8 @@ and `MONTHLY_BUDGET`.
 - "Lyra, remind me to pay the electric bill on Friday, high priority."
 - "Lyra, I spent 450 pesos on groceries."  / "How much have I spent this month?"
 - "Lyra, how's my PC doing? Anything eating my RAM?"
+- "Lyra, what's on my calendar tomorrow?" / "Add a meeting with Mark on Friday at 2 for an hour."
+- "Lyra, play some lofi beats." / "Play my workout playlist." / "Skip this." / "Turn it down to 30."
 - "Lyra, how did my last TikTok do?"
 - "Lyra, remember that my sister's birthday is March 3."
 - "Lyra, call me in case anything urgent comes up." (She does this automatically too.)
@@ -87,7 +109,7 @@ lyra/brain.py           Claude persona + tool loop, daily report, email triage
 lyra/scheduler.py       daily briefing + important-matters watcher (calls you)
 lyra/server.py          FastAPI backend for the HUD
 lyra/voice.py           text-to-speech (Edge neural / ElevenLabs / browser)
-lyra/tools/             mail, weather, location, news, tasks, finance, pc, social, phone, memory
+lyra/tools/             mail, calendar (gcal), music (Spotify), weather, location, news, tasks, finance, pc, social, phone, memory
 web/                    the HUD (index.html, hud.css, hud.js)
 data/                   your local data (gitignored)
 ```
@@ -101,5 +123,5 @@ data/                   your local data (gitignored)
 
 ## Ideas for next steps
 
-Google Calendar, Spotify control, more social networks (YouTube and Instagram have official APIs), smart-home
+More social networks (YouTube and Instagram have official APIs), smart-home
 control (Home Assistant), offline speech with Whisper, a desktop tray app, and a phone PWA.

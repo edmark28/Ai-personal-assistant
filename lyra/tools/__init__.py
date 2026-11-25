@@ -3,7 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from . import finance, location, mail, memory, news, pc, phone, social, tasks, weather
+from . import finance, gcal, location, mail, memory, music, news, pc, phone, social, tasks, weather
 
 
 @dataclass
@@ -64,6 +64,32 @@ TOOLS: list[Tool] = [
          {"include_processes": B}, lambda include_processes=False: pc.status(include_processes)),
     Tool("tiktok_stats", "The user's TikTok profile stats and recent videos' views, likes, comments, shares.",
          {}, social.tiktok_overview),
+    Tool("calendar_events", "Events on the user's Google Calendar. Use for 'what's my schedule', "
+         "'am I free at 3', 'when is my dentist appointment'.",
+         {"days": {**I, "description": "how many days to cover (default 1 = today)"},
+          "start": {**S, "description": "ISO date/time to start from, default today"},
+          "query": {**S, "description": "optional text to search for"}},
+         lambda days=1, start="", query="": gcal.list_events(days, start, query)),
+    Tool("calendar_add", "Create a calendar event. Times are ISO 8601 local time, e.g. 2026-11-26T15:00. "
+         "Check for conflicts with calendar_events first and mention them.",
+         {"title": S, "start": S, "end": S, "duration_min": I, "location": S, "description": S,
+          "all_day": B}, gcal.create_event, ("title", "start")),
+    Tool("calendar_update", "Rename, move or relocate an event by id (from calendar_events). Moving keeps its length.",
+         {"event_id": S, "title": S, "start": S, "end": S, "location": S}, gcal.update_event, ("event_id",)),
+    Tool("calendar_delete", "Delete an event by id. Confirm with the user first.",
+         {"event_id": S}, gcal.delete_event, ("event_id",)),
+    Tool("spotify_now_playing", "What's playing on the user's Spotify right now.", {}, music.now_playing),
+    Tool("spotify_play", "Play music on Spotify. Empty query resumes. kind: track, artist, album, playlist, "
+         "or my_playlist (the user's own playlists by name).",
+         {"query": S, "kind": {"type": "string", "enum": ["track", "artist", "album", "playlist", "my_playlist"]}},
+         lambda query="", kind="track": music.play(query, kind)),
+    Tool("spotify_control", "Pause, resume, skip, go back, set volume (0-100), shuffle on/off, or like the "
+         "current song.",
+         {"action": {"type": "string", "enum": ["pause", "resume", "next", "previous", "volume",
+                                                "shuffle_on", "shuffle_off", "like"]},
+          "value": {**I, "description": "volume percent, for action=volume"}},
+         lambda action, value=None: music.control(action, value), ("action",)),
+    Tool("spotify_queue", "Add a song to the Spotify queue.", {"query": S}, music.queue, ("query",)),
     Tool("call_me", "Phone the user and speak a message. Use for genuinely important or time-critical "
          "matters, or when the user asks to be called.",
          {"message": S, "urgent": {**B, "description": "true bypasses quiet hours; only for real emergencies"}},

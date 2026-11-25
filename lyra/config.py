@@ -69,6 +69,15 @@ TIKTOK_CLIENT_KEY = env("TIKTOK_CLIENT_KEY")
 TIKTOK_CLIENT_SECRET = env("TIKTOK_CLIENT_SECRET")
 TIKTOK_REDIRECT_URI = env("TIKTOK_REDIRECT_URI")
 
+# --- Spotify --------------------------------------------------------------
+SPOTIFY_CLIENT_ID = env("SPOTIFY_CLIENT_ID")
+SPOTIFY_CLIENT_SECRET = env("SPOTIFY_CLIENT_SECRET")
+SPOTIFY_REDIRECT_URI = env("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
+
+# --- Google Calendar --------------------------------------------------------
+EVENT_REMINDER_MIN = int(env("EVENT_REMINDER_MIN", "10"))  # spoken heads-up before events
+CALL_FOR_EVENTS = env("CALL_FOR_EVENTS", "false").lower() == "true"
+
 # --- Phone calls (Twilio) -------------------------------------------------
 TWILIO_ACCOUNT_SID = env("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = env("TWILIO_AUTH_TOKEN")
