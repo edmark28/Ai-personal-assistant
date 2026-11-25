@@ -44,6 +44,18 @@ me in the morning: friendly, spoken style, about 150 to 250 words, most importan
 section whose service isn't set up, without dwelling on it."""
 
 
+# Server-side refusal fallbacks exist only on these models; others reject the parameter.
+FALLBACK_MODELS = ("claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5")
+# The newer web search tool (with result filtering) isn't available on Haiku models.
+NEW_WEB_SEARCH = not config.MODEL.startswith("claude-haiku")
+
+
+def _fallback_kwargs() -> dict:
+    if config.MODEL in FALLBACK_MODELS:
+        return {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+    return {}
+
+
 def _now() -> str:
     return datetime.now().strftime("%A, %B %d %Y, %I:%M %p")
 
@@ -64,7 +76,8 @@ class Brain:
         return self._client
 
     def _tools(self) -> list[dict]:
-        return schemas() + [{"type": "web_search_20260209", "name": "web_search", "max_uses": 3}]
+        search = "web_search_20260209" if NEW_WEB_SEARCH else "web_search_20250305"
+        return schemas() + [{"type": search, "name": "web_search", "max_uses": 3}]
 
     def _run_tool(self, block) -> dict:
         tool = BY_NAME.get(block.name)
@@ -87,8 +100,7 @@ class Brain:
                 tools=self._tools(),
                 messages=messages,
                 output_config={"effort": effort},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
+                **_fallback_kwargs(),
             )
             messages.append({"role": "assistant", "content": resp.content})
             if resp.stop_reason == "refusal":
