@@ -45,6 +45,26 @@ python run.py
 The HUD opens at **http://127.0.0.1:8765**. Use **Chrome or Edge**, because voice recognition depends on their
 built-in speech engine. Click **"Tap to wake her up"** and allow the microphone and location.
 
+## Start Lyra automatically with Windows
+
+Double-click **`scripts\install_windows_startup.bat`**. It:
+
+- sets up the Python environment if you haven't yet,
+- adds a **Startup** shortcut, so Lyra starts quietly in the background whenever you log in. She waits for
+  your internet connection, then opens the HUD as a clean full-screen window,
+- adds a **"Lyra" icon to your desktop**. Double-click it to open her any time; if she's already running,
+  it just brings up the HUD.
+
+| To… | Do this |
+|---|---|
+| Stop Lyra | double-click `scripts\stop_lyra.bat` |
+| Stop her from starting at login | double-click `scripts\uninstall_windows_startup.bat` |
+| See what she's doing / errors | open `data\lyra.log` |
+| Run in the background without opening the HUD at login | set `OPEN_HUD_ON_START=false` in `.env` |
+
+Browsers only allow microphone and sound after a click, so after login you need one tap on **"Tap to wake her up"**.
+Daily briefings, reminders and phone calls work even if you never open the HUD.
+
 ## Connecting your accounts (all optional)
 
 **Email (Gmail):** turn on 2-Step Verification, create an app password at
