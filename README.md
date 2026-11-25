@@ -1,0 +1,105 @@
+# LYRA: your personal AI assistant
+
+**Lyra** is a voice-first personal assistant with a futuristic HUD. You talk to her like a real person.
+She checks your mail, location, weather, news, to-dos, finances, PC health and TikTok. She gives you a
+daily briefing, and she **phones you** when something important comes up.
+
+> Why "Lyra"? It's the constellation that holds Vega, one of the brightest stars in the night sky. It's short,
+> elegant, and easy for speech recognition to pick up as a wake word. Prefer another name? Set
+> `ASSISTANT_NAME` in `.env`. Other good picks: **Nova**, **Aria**, **Seren**, **Iris**, **Elara**.
+
+![Lyra HUD](docs/hud-preview.png)
+
+## What she can do
+
+| Feature | How it works |
+|---|---|
+| 🧠 Conversation | Claude (`claude-opus-5-5`) with a warm, natural persona tuned for speech. Remembers facts about you between conversations. Can search the web for anything else. |
+| 🎙️ Push-to-talk | Hold **Space** (or the mic button), speak, release. |
+| 🗣️ Wake word | Just say **"Lyra, what's the weather?"**, or "Lyra" and then your question after the chime. |
+| 🔊 Her voice | Free, very natural Microsoft neural voice by default (`en-US-AvaMultilingualNeural`). Optional ElevenLabs for an even more human voice. |
+| ✉️ Mail | Any IMAP inbox (Gmail, Outlook, Yahoo…): read, summarize, and send (only after you confirm). |
+| 📍 Location & ⛅ weather | Device GPS through the browser, with an IP fallback. Forecast from Open-Meteo (no key needed). |
+| 📰 News | Any RSS feeds, plus on-demand topics ("Lyra, any news about the PBA?"). |
+| ✅ Tasks | A voice-managed to-do list. Click a task in the HUD to complete it. |
+| 💰 Finance | Monthly spending, income, budget and categories from a CSV. Log expenses by voice ("I spent 250 on lunch"). |
+| 🖥️ PC status | CPU, RAM, disk, GPU, temperatures, battery, network, and top processes. |
+| 📱 TikTok | Followers (with daily change), likes, and views/likes/comments/shares on recent videos. |
+| 📋 Daily briefing | Generated every morning at `DAILY_REPORT_TIME`. Shown in the HUD, readable aloud, and optionally delivered by phone call. |
+| 📞 Calls you | Every 10 min she checks for important email (Claude triage plus your VIP senders/keywords), PC trouble and budget overruns. Truly important items get a **phone call** through Twilio. Quiet hours and a cooldown prevent spam. |
+
+## Quick start (Windows / macOS / Linux)
+
+```bash
+git clone <this repo> && cd Ai-personal-assistant
+python -m venv .venv
+# Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env      # macOS/Linux: cp .env.example .env
+# edit .env: at minimum set ANTHROPIC_API_KEY (from https://platform.claude.com)
+python run.py
+```
+
+The HUD opens at **http://127.0.0.1:8765**. Use **Chrome or Edge**, because voice recognition depends on their
+built-in speech engine. Click **"Tap to wake her up"** and allow the microphone and location.
+
+## Connecting your accounts (all optional)
+
+**Email (Gmail):** turn on 2-Step Verification, create an app password at
+https://myaccount.google.com/apppasswords, then set `MAIL_USER` and `MAIL_PASSWORD`. Lyra opens your
+inbox read-only, so checking mail never marks anything as read.
+
+**Phone calls and SMS:** create a Twilio account, buy a number (or use the trial number, which can only call
+verified numbers), then set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` and
+`MY_PHONE_NUMBER` (E.164 format, e.g. `+639171234567`). Ask "Lyra, call me" to test it.
+
+**TikTok:** create an app at https://developers.tiktok.com, add *Login Kit* with the scopes
+`user.info.basic`, `user.info.stats` and `video.list`, set the three `TIKTOK_*` values, then run
+`python scripts/tiktok_auth.py` once. Note that TikTok's official API exposes your profile and video stats only.
+It does not expose DMs, comments' text or your feed.
+
+**Finances:** export transactions from your bank as CSV with the columns `date,description,category,amount`
+(spending is negative) into `data/transactions.csv`. See `data/transactions.sample.csv`. Set `CURRENCY` (e.g. `₱`)
+and `MONTHLY_BUDGET`.
+
+**News:** set `NEWS_FEEDS` to any RSS URLs. For the Philippines, use
+`https://news.google.com/rss?hl=en-PH&gl=PH&ceid=PH:en`.
+
+**A different voice:** try `EDGE_VOICE=en-US-JennyNeural`, `en-GB-SoniaNeural`, `en-AU-NatashaNeural` or
+`en-PH-RosaNeural`. For the most lifelike option, set `TTS_ENGINE=elevenlabs` and add an ElevenLabs key.
+
+## Things to try saying
+
+- "Lyra, good morning, what's my day look like?"
+- "Lyra, read me the email from Anna." / "Reply that 3pm works."
+- "Lyra, remind me to pay the electric bill on Friday, high priority."
+- "Lyra, I spent 450 pesos on groceries."  / "How much have I spent this month?"
+- "Lyra, how's my PC doing? Anything eating my RAM?"
+- "Lyra, how did my last TikTok do?"
+- "Lyra, remember that my sister's birthday is March 3."
+- "Lyra, call me in case anything urgent comes up." (She does this automatically too.)
+
+## Project layout
+
+```
+run.py                  start everything
+lyra/brain.py           Claude persona + tool loop, daily report, email triage
+lyra/scheduler.py       daily briefing + important-matters watcher (calls you)
+lyra/server.py          FastAPI backend for the HUD
+lyra/voice.py           text-to-speech (Edge neural / ElevenLabs / browser)
+lyra/tools/             mail, weather, location, news, tasks, finance, pc, social, phone, memory
+web/                    the HUD (index.html, hud.css, hud.js)
+data/                   your local data (gitignored)
+```
+
+## Privacy notes
+
+- Everything runs on your own PC. Your data stays in `data/` and is gitignored, as is `.env`.
+- Conversations go to the Claude API. Chrome/Edge speech recognition sends your audio to Google/Microsoft.
+  The Edge voice sends Lyra's replies to Microsoft for synthesis.
+- The server listens only on `127.0.0.1`. Don't expose it to the internet without adding authentication.
+
+## Ideas for next steps
+
+Google Calendar, Spotify control, more social networks (YouTube and Instagram have official APIs), smart-home
+control (Home Assistant), offline speech with Whisper, a desktop tray app, and a phone PWA.

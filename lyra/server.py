@@ -1,0 +1,126 @@
+"""Web server: serves the HUD and the API it talks to."""
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import config, scheduler, store, voice
+from .brain import brain
+from .tools import finance, location, mail, news, pc, social, tasks, weather
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+log = logging.getLogger("lyra")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    scheduler.start()
+    yield
+    scheduler.sched.shutdown(wait=False)
+
+
+app = FastAPI(title=config.ASSISTANT_NAME, lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
+
+
+class ChatIn(BaseModel):
+    text: str
+
+
+class SpeakIn(BaseModel):
+    text: str
+
+
+class LocIn(BaseModel):
+    lat: float
+    lon: float
+    accuracy: float | None = None
+
+
+@app.get("/")
+def index():
+    return FileResponse(config.WEB_DIR / "index.html")
+
+
+@app.get("/api/config")
+def get_config():
+    return {"name": config.ASSISTANT_NAME, "user": config.USER_NAME, "wake_words": config.WAKE_WORDS,
+            "tts": config.TTS_ENGINE}
+
+
+@app.post("/api/chat")
+async def chat(body: ChatIn):
+    reply = await asyncio.to_thread(brain.chat, body.text)
+    return {"reply": reply}
+
+
+@app.post("/api/tts")
+async def tts(body: SpeakIn):
+    try:
+        audio = await voice.synthesize(body.text)
+    except Exception as e:
+        log.warning("TTS failed, browser voice fallback: %s", e)
+        audio = None
+    if not audio:
+        return Response(status_code=204)
+    return Response(content=audio, media_type="audio/mpeg")
+
+
+@app.post("/api/location")
+def set_location(body: LocIn):
+    location.set_location(body.lat, body.lon, body.accuracy)
+    return {"ok": True}
+
+
+@app.get("/api/pc")
+def pc_status():
+    return pc.status()
+
+
+def _safe(fn, *a):
+    try:
+        return fn(*a)
+    except Exception as e:
+        return {"error": str(e)[:200]}
+
+
+@app.get("/api/hud")
+async def hud():
+    jobs = {
+        "location": location.get_location,
+        "weather": weather.get_weather,
+        "mail": lambda: mail.fetch_inbox(8, True),
+        "news": lambda: news.get_headlines(10),
+        "tasks": tasks.list_tasks,
+        "finance": finance.summary,
+        "tiktok": social.tiktok_overview,
+    }
+    results = await asyncio.gather(*(asyncio.to_thread(_safe, f) for f in jobs.values()))
+    data = dict(zip(jobs, results))
+    data["alerts"] = scheduler.recent_alerts()
+    data["report"] = store.load("daily_report", None)
+    return JSONResponse(data)
+
+
+@app.post("/api/report")
+async def make_report():
+    return await asyncio.to_thread(scheduler.run_daily_report)
+
+
+@app.post("/api/alerts/{alert_id}/spoken")
+def alert_spoken(alert_id: str):
+    alerts = store.load("alerts", [])
+    for a in alerts:
+        if a["id"] == alert_id:
+            a["speak"] = False
+    store.save("alerts", alerts)
+    return {"ok": True}
+
+
+@app.post("/api/tasks/{task_id}/done")
+def task_done(task_id: str):
+    return {"result": tasks.complete_task(task_id)}
