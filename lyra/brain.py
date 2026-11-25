@@ -112,9 +112,16 @@ class Brain:
             self._messages.append({"role": "user", "content": f"[{_now()}] {text}"})
             try:
                 return self._loop(self._system, self._messages, config.CHAT_EFFORT)
-            except anthropic.AuthenticationError:
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                log.error("Claude rejected the API key: %s", e)
                 self._messages = []
-                return "I can't reach my brain. Please check the Anthropic API key in the dot env file."
+                return ("I can't reach my brain, my API key was rejected. "
+                        "Run the setup checker in the scripts folder and it'll tell you what to fix.")
+            except TypeError as e:
+                if "authentication" not in str(e).lower():
+                    raise
+                self._messages = []
+                return "I don't have an API key yet. Add your Anthropic API key to the dot env file, then restart me."
             except anthropic.APIConnectionError:
                 self._messages = []
                 return "I'm having trouble connecting to the internet right now."

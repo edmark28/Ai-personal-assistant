@@ -5,7 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+# override=True: the .env file wins over any old key stored in Windows environment variables
+load_dotenv(ROOT / ".env", override=True)
 
 DATA_DIR = ROOT / "data"
 DATA_DIR.mkdir(exist_ok=True)

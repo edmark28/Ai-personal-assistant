@@ -108,6 +108,12 @@ and `MONTHLY_BUDGET`.
 **A different voice:** try `EDGE_VOICE=en-US-JennyNeural`, `en-GB-SoniaNeural`, `en-AU-NatashaNeural` or
 `en-PH-RosaNeural`. For the most lifelike option, set `TTS_ENGINE=elevenlabs` and add an ElevenLabs key.
 
+## Something not working?
+
+Double-click **`scripts\check_setup.bat`** (or run `python scripts/check_setup.py`). It checks your `.env`, tests your
+API key against Anthropic for free, and tells you exactly what to fix. Remember that Lyra reads `.env` only when
+she starts, so after editing it run `scripts\stop_lyra.bat` and start her again.
+
 ## Things to try saying
 
 - "Lyra, good morning, what's my day look like?"
