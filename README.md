@@ -10,6 +10,10 @@ daily briefing, and she **phones you** when something important comes up.
 
 ![Lyra HUD](docs/hud-preview.png)
 
+> 📱 **New: Lyra for Android.** A native phone app with push-to-talk, "Lyra, …" wake word, email, live traffic and
+> fastest routes, turn-by-turn driving, weather, music, opening any app, task reminders, and calling you when
+> something important comes up. See **[android/README.md](android/README.md)**.
+
 ## What she can do
 
 | Feature | How it works |

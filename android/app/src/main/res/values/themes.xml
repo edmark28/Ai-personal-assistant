@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Lyra" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lyra_bg</item>
+        <item name="android:statusBarColor">@color/lyra_bg</item>
+        <item name="android:navigationBarColor">@color/lyra_bg</item>
+    </style>
+</resources>
