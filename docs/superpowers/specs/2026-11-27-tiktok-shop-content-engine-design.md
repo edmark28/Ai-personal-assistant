@@ -108,10 +108,38 @@ New module `lyra/studio/` (kept separate from the chat tools because it's a pipe
 Failures (bad clip, Claude error, ffmpeg error) produce a HUD alert and a text naming the product, and the
 folder is retried once on the next run.
 
+## Visual style: cinematic, modern, clean (owner's direction)
+
+The owner asked for edits that look **cinematic, modern, but clean**. Every effect must make the product
+look better; none may draw attention to itself. All of it is done with ffmpeg in `render.py`.
+
+**Use:**
+- **Color grade:** one subtle house look (slight contrast lift, gentle warmth, softened highlights,
+  light sharpening and denoise). Applied the same way to every clip so the videos look consistent.
+- **Stabilization** of handheld phone shots (ffmpeg `vidstab`, two passes).
+- **Slow push-ins** (a 3–6% zoom over the shot) on static product and close-up shots, so nothing sits
+  still for long.
+- **Slow motion** for "hero" moments (pour, reveal, product in use) when the clip was filmed at 60 fps.
+- **Transitions:** mostly hard cuts on the rhythm of the speech; at most one or two short (0.2–0.3 s)
+  dissolves or soft zoom-through cuts per video.
+- **Typography:** one modern bold sans-serif (bundled free font, e.g. Inter or Montserrat), white with a
+  soft shadow, generous margins, placed in TikTok's safe area (clear of the caption, buttons and basket).
+  The hook appears as a clean title card over the first shot. Subtitles show 2–4 words at a time and
+  highlight the word being spoken.
+- **Ending:** a clean final shot of the product with a short line pointing to the yellow basket.
+
+**Avoid:** stickers, emojis on video, glitch/shake effects, flashy spinning transitions, colored
+outlines, busy multi-color text, letterbox bars, and anything that hides the product.
+
+**Filming tips Lyra sends with the first run** (to give the edit good material): film at 60 fps when the
+phone allows, near a window or in soft light, against a plain background, holding each shot 3–5 seconds,
+and include one close-up, one in-use shot and one unboxing or reveal per product.
+
 ## Decided by the owner
 
 - Product-focused system for their TikTok Shop affiliate business; built once, runs mostly on its own.
 - Approach A (batch film, auto-edit) with B's scripting folded in.
+- Edit style: cinematic, modern, clean (see Visual style).
 - Owner stays on the phone; the PC (on at night) does the processing.
 
 ## My calls (owner, please check these)
