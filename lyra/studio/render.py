@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from .. import config
-from . import style
+from . import proc, style
 from .analyze import has_vidstab
 from .models import ClipInfo, Segment, Variant
 
@@ -14,9 +14,12 @@ _INTERMEDIATE = ["-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_f
 
 
 def _run(cmd: list, cwd: Path) -> None:
-    """Run ffmpeg with cwd=work so filter-string paths can be bare slug names."""
+    """Run ffmpeg with cwd=work so filter-string paths can be bare slug names.
+
+    A hang raises proc.ProcTimeout (a RuntimeError), so the product is retried like any other render failure.
+    """
     try:
-        subprocess.run([str(c) for c in cmd], cwd=cwd, check=True, capture_output=True)
+        proc.run(cmd, cwd=cwd, timeout=proc.RENDER_TIMEOUT)
     except subprocess.CalledProcessError as e:
         tail = e.stderr.decode(errors="replace").strip()[-1500:]
         raise RuntimeError(f"ffmpeg failed: {tail}") from e
