@@ -53,7 +53,7 @@ def notify_ready(product: str, n: int) -> None:
 
 
 def notify_failed(product: str, reason: str, final: bool) -> None:
-    again = "" if final else " I'll try again."
+    again = f" Add more clips or say 'redo {product}' to try again." if final else " I'll try again."
     _alert(f"Couldn't finish the videos for {product}: {reason}.{again}", "warn")
     _sms(f"I couldn't finish the videos for {product} ({reason}).{again}")
 

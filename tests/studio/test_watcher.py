@@ -150,7 +150,8 @@ def test_failure_retries_once_then_marks_failed(env):
     watcher.run_once(env.drive, now=SETTLED + 600)
     st = store.load("studio_state", {})[fid]
     assert st["status"] == "failed" and st["attempts"] == 2
-    assert "try again" not in env.texts[-1]
+    assert "I'll try again" not in env.texts[-1]
+    assert env.texts[-1].endswith("Add more clips or say 'redo Widget' to try again.")
     watcher.run_once(env.drive, now=SETTLED + 1200)
     assert len(env.plan_calls) == 2
 
@@ -195,7 +196,8 @@ def test_publish_replaces_same_named_files(env, tmp_path):
 def test_notify_failed_messages(env):
     deliver.notify_failed("Widget", "boom", final=False)
     deliver.notify_failed("Widget", "boom", final=True)
-    assert "try again" in env.texts[0] and "try again" not in env.texts[1]
+    assert "I'll try again" in env.texts[0] and "I'll try again" not in env.texts[1]
+    assert env.texts[1].endswith("Add more clips or say 'redo Widget' to try again.")
     assert all(level == "warn" for _, level in env.alerts)
 
 
@@ -325,3 +327,30 @@ def test_ffmpeg_timeout_retries_product(env, monkeypatch):
     out = watcher.run_once(env.drive, now=SETTLED)
     assert out["failed"] == ["Widget"]
     assert store.load("studio_state", {})[fid]["status"] == "retry"
+
+
+# --- Self-service recovery: new files re-run a finished product (final review I5 / R19) ----------
+def test_failed_product_reruns_when_clips_are_added(env):
+    fid = env.product(files=(("notes.txt", "text/plain"),))  # clips still uploading on the phone
+    watcher.run_once(env.drive, now=SETTLED)
+    watcher.run_once(env.drive, now=SETTLED + 600)
+    assert store.load("studio_state", {})[fid]["status"] == "failed"
+    assert "I didn't find any videos in the folder yet" in env.texts[-1]
+    env.svc.add("a.mp4", [fid], mime="video/mp4", content=b"x", modified="2026-01-01T02:00:00Z")
+    out = watcher.run_once(env.drive, now=_ts("2026-01-01T02:05:00Z"))
+    assert out["skipped"] == ["Widget"]  # not settled yet
+    out = watcher.run_once(env.drive, now=_ts("2026-01-01T03:00:00Z"))
+    assert out["processed"] == ["Widget"]
+    assert store.load("studio_state", {})[fid] == {
+        "status": "done", "processed_at": _ts("2026-01-01T03:00:00Z"), "attempts": 0}
+    watcher.run_once(env.drive, now=_ts("2026-01-01T04:00:00Z"))
+    assert len(env.plan_calls) == 1
+
+
+def test_done_product_reruns_when_clips_are_added(env):
+    fid = env.product()
+    watcher.run_once(env.drive, now=SETTLED)
+    env.svc.add("b.mp4", [fid], mime="video/mp4", content=b"x", modified="2026-01-01T02:00:00Z")
+    out = watcher.run_once(env.drive, now=_ts("2026-01-01T03:00:00Z"))
+    assert out["processed"] == ["Widget"]
+    assert env.plan_calls[1]["names"] == ["1-a.mp4", "2-b.mp4"] and env.plan_calls[1]["redo_note"] == ""

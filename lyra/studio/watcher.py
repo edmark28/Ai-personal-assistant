@@ -30,6 +30,10 @@ FIRST_RUN_TIPS = (
 )
 
 
+class NoClipsError(RuntimeError):
+    """The folder has no readable video yet (often: clips are still uploading from the phone)."""
+
+
 def _first_run_tips() -> None:
     if store.load(TIPS_KEY, False):
         return
@@ -65,7 +69,7 @@ def process_product(drive, folder: dict, client=None, redo_note: str = "") -> li
         clips.append(clip)
         frames[clip.name] = analyze.keyframes(clip, work / "frames" / path.stem)
     if not clips:
-        raise RuntimeError("no usable video clips in the folder")
+        raise NoClipsError("no usable video clips in the folder")
 
     notes = drive.read_notes(folder["id"])
     plan = make_plan(name, notes, clips, frames, client=client, redo_note=redo_note)
@@ -97,6 +101,8 @@ def _after_publish(drive, name: str, n: int, redo: dict | None) -> None:
 
 
 def _reason(e: Exception) -> str:
+    if isinstance(e, NoClipsError):
+        return "I didn't find any videos in the folder yet"
     if isinstance(e, PlanError):
         return "the edit plan didn't pass its checks"
     return "something went wrong while editing"
@@ -140,7 +146,8 @@ def _run_folders(drive, now: float, summary: dict) -> None:
         redo = _redo_file(drive, fid) if st else None
         if redo and st["status"] != "retry" and drive_mod._ts(redo["modifiedTime"]) <= st["processed_at"]:
             redo = None
-        if st and st["status"] in ("done", "failed") and not redo:
+        newer_files = st and folder["newest_modified"] > st["processed_at"]  # owner added or replaced files
+        if st and st["status"] in ("done", "failed") and not redo and not newer_files:
             summary["skipped"].append(name)
             continue
         attempts = st["attempts"] if st and st["status"] == "retry" else 0

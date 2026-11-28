@@ -160,6 +160,9 @@ actually see in the clips, so the on-screen text will be more general.
 Say **"Lyra, redo the air fryer, make it shorter"**, or drop a file called `redo.txt` into the product's Inbox
 folder with your feedback (e.g. "more focus on the price"). Lyra re-edits it and puts the new videos in Ready.
 
+Forgot a clip, or Lyra said she couldn't finish? Just upload more clips (or a better notes file) to the same Inbox
+folder. About 10 minutes after the last upload, Lyra edits the product again with everything in the folder.
+
 ### Settings (optional, in `.env`)
 
 | Key | What it does | Default |
