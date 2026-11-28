@@ -98,6 +98,7 @@ fun SignalScreen(
             if (!state.loading && state.error == null) Text("Loading signal…", color = Muted)
         } else {
             SignalCard(s)
+            PriceChartCard(state.m15, state.h1, s)
             if (s.action != Action.WAIT) LevelsCard(s, settings)
             WhyCard(s)
             if (s.action != Action.WAIT) {

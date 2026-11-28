@@ -4,7 +4,7 @@ A simple, dark, gold-themed Android app with four tabs:
 
 | Tab | What it does |
 |---|---|
-| **Signal** | Live gold price and a **BUY / SELL / WAIT** call with a confidence score. Includes entry, stop loss, two take-profits, a suggested lot size for your risk, and the reasons behind the call. Refreshes every minute. |
+| **Signal** | Live gold price, a candlestick chart (15M / 1H, EMA line, trade-plan levels drawn on it), and a **BUY / SELL / WAIT** call with a confidence score. Includes entry, stop loss, two take-profits, a suggested lot size for your risk, and the reasons behind the call. Refreshes every minute. |
 | **Journal** | Log each trade (direction, lots, entry/exit, or your broker's exact P/L). Trades are grouped by day with a daily total. |
 | **Progress** | Shows your P/L for today, this week, this month and all time. Also: win rate, average win/loss, profit factor, an equity curve, and daily bars for the last 14 trading days. |
 | **Settings** | Balance, risk % per trade, daily loss limit, daily target, contract size, signal alerts, and an optional price-data key. |

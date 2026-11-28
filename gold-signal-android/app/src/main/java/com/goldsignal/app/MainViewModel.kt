@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.goldsignal.app.alerts.SignalAlerts
+import com.goldsignal.app.core.Candle
 import com.goldsignal.app.core.Signal
 import com.goldsignal.app.core.SignalEngine
 import com.goldsignal.app.core.Trade
@@ -25,6 +26,8 @@ data class SignalState(
     val source: String = "",
     val updatedAt: Long = 0,
     val error: String? = null,
+    val m15: List<Candle> = emptyList(),
+    val h1: List<Candle> = emptyList(),
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -61,7 +64,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val snap = market.load(_settings.value.twelveDataKey)
                 val sig = SignalEngine.analyze(snap.m15, snap.h1, System.currentTimeMillis())
-                _signal.value = SignalState(false, sig, snap.source, System.currentTimeMillis(), null)
+                _signal.value = SignalState(false, sig, snap.source, System.currentTimeMillis(), null, snap.m15, snap.h1)
                 SignalAlerts.process(getApplication(), sig)
             } catch (e: Exception) {
                 _signal.update {
