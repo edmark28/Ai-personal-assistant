@@ -14,7 +14,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val t = Assistant.tasks.get(intent.getLongExtra("id", 0)) ?: return
                 if (t.done) return
                 if (t.callMe) {
-                    Scheduler.ring(ctx, "Reminder: ${t.title}", "Hey, it's $name. Just reminding you: ${t.title}." +
+                    Scheduler.ring(ctx, "Reminder: ${t.title}", "Just reminding you: ${t.title}." +
                         if (t.notes.isNotBlank()) " ${t.notes}." else "")
                 } else {
                     Scheduler.notifyReminder(ctx, t.id.toInt(), "Reminder from $name", t.title)
@@ -26,7 +26,7 @@ class AlarmReceiver : BroadcastReceiver() {
             }
             Scheduler.ACTION_CALL -> {
                 val msg = intent.getStringExtra("message").orEmpty()
-                Scheduler.ring(ctx, msg.take(80), "Hey, it's $name. $msg")
+                Scheduler.ring(ctx, msg.take(80), msg)
             }
             Scheduler.ACTION_BRIEFING -> {
                 Scheduler.ring(ctx, "Your morning briefing", "", briefing = true)

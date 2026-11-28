@@ -54,6 +54,17 @@ class Settings(context: Context) {
     var navApp get() = str("nav_app", "google"); set(v) = put("nav_app", v)
     var musicApp get() = str("music_app", "spotify"); set(v) = put("music_app", v)
 
+    // Real phone calls (Twilio)
+    var twilioSid get() = str("tw_sid"); set(v) = put("tw_sid", v)
+    var twilioToken get() = str("tw_token"); set(v) = put("tw_token", v)
+    var twilioFrom get() = str("tw_from"); set(v) = put("tw_from", v)
+    var myPhone get() = str("my_phone"); set(v) = put("my_phone", v)
+    var callVoice get() = str("call_voice", "Polly.Joanna-Neural"); set(v) = put("call_voice", v)
+    /** "app" = ring inside the app, "phone" = call your real number, "both". */
+    var callMode get() = str("call_mode", "phone"); set(v) = put("call_mode", v)
+    var textIfMissed get() = bool("text_missed", true); set(v) = putBool("text_missed", v)
+    var smsCopy get() = bool("sms_copy", false); set(v) = putBool("sms_copy", v)
+
     // Calls and alerts
     var callOnImportantEmail get() = bool("call_email", true); set(v) = putBool("call_email", v)
     var quietHours get() = str("quiet", "23-7"); set(v) = put("quiet", v)

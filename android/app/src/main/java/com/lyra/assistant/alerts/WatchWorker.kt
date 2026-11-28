@@ -40,12 +40,12 @@ class WatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             when {
                 verdict.startsWith("URGENT", ignoreCase = true) -> {
                     val msg = verdict.removePrefix("URGENT").removePrefix("urgent").trimStart(':', ' ', ',', '.')
-                    Scheduler.ring(applicationContext, "Important email", "Hey, it's ${s.assistantName}. $msg")
+                    Scheduler.ring(applicationContext, "Important email", msg)
                 }
                 flagged.isNotEmpty() -> {
                     val m = flagged.first()
                     Scheduler.ring(applicationContext, "Email from ${m.fromName}",
-                        "Hey, it's ${s.assistantName}. You've got an email from ${m.fromName} about ${m.subject}. Want me to read it?")
+                        "You've got an email from ${m.fromName} about ${m.subject}. Want me to read it?")
                 }
             }
             Result.success()

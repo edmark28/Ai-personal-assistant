@@ -14,6 +14,7 @@ import com.lyra.assistant.services.Mail
 import com.lyra.assistant.services.Memory
 import com.lyra.assistant.services.Navigation
 import com.lyra.assistant.services.Tasks
+import com.lyra.assistant.services.Twilio
 import com.lyra.assistant.services.Weather
 import com.lyra.assistant.voice.Listener
 import com.lyra.assistant.voice.Speaker
@@ -52,6 +53,7 @@ object Assistant {
     lateinit var calendar: CalendarService
     lateinit var tasks: Tasks
     lateinit var memory: Memory
+    lateinit var twilio: Twilio
     lateinit var brain: Brain
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -85,6 +87,7 @@ object Assistant {
         calendar = CalendarService(app)
         tasks = Tasks(app)
         memory = Memory(app)
+        twilio = Twilio(settings)
         brain = Brain(this)
         speaker.onStart = { mode.value = Mode.SPEAKING }
         speaker.onDone = { main.post { afterSpeaking() } }

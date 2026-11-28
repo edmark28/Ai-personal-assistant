@@ -26,6 +26,18 @@ object Scheduler {
     const val ACTION_CALL = "com.lyra.assistant.CALL"
     const val ACTION_BRIEFING = "com.lyra.assistant.BRIEFING"
     const val CALL_NOTIFICATION_ID = 4242
+    @Volatile var lastPhoneError: String? = null
+
+    const val BRIEFING_PROMPT = "Good morning! Give me my morning briefing as if on a phone call. Use your tools to check the " +
+        "weather and forecast, unread email (call out anything important), today's calendar, my tasks (overdue first), and " +
+        "traffic to work if my work address is set. Spoken style, about 120 to 200 words, most important first. Skip anything " +
+        "that isn't set up without dwelling on it. Don't greet me by name or say who you are, that's said before your words."
+
+    /** "Hey Edmark, it's Lyra." Said before every call message. */
+    fun greeting(): String {
+        val s = Assistant.settings
+        return "Hey${if (s.userName.isNotBlank()) " " + s.userName.split(" ").first() else ""}, it's ${s.assistantName}."
+    }
 
     fun ensureBackgroundJobs(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<WatchWorker>(15, TimeUnit.MINUTES)
@@ -73,8 +85,20 @@ object Scheduler {
         setExact(ctx, c.timeInMillis, pi)
     }
 
-    /** Ring the phone: a full-screen "Lyra is calling" screen that keeps ringing until answered. */
+    /**
+     * Lyra calls you. Depending on settings she phones your real number through Twilio, rings inside the app,
+     * or both. `message` is what she says after her greeting; for briefings she writes it when the call happens.
+     */
     fun ring(ctx: Context, reason: String, message: String, briefing: Boolean = false) {
+        val s = Assistant.settings
+        val phone = Assistant.twilio.configured && s.callMode != "app"
+        if (phone) PhoneCallWorker.enqueue(ctx, reason, message, briefing)
+        if (!phone || s.callMode == "both") ringInApp(ctx, reason, message, briefing)
+        s.lastCallAt = System.currentTimeMillis()
+    }
+
+    /** Full-screen "Lyra is calling" screen that keeps ringing until answered. */
+    fun ringInApp(ctx: Context, reason: String, message: String, briefing: Boolean = false) {
         val call = Intent(ctx, IncomingCallActivity::class.java)
             .putExtra("reason", reason).putExtra("message", message).putExtra("briefing", briefing)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -94,7 +118,6 @@ object Scheduler {
             .build()
         n.flags = n.flags or android.app.Notification.FLAG_INSISTENT
         ctx.getSystemService(NotificationManager::class.java).notify(CALL_NOTIFICATION_ID, n)
-        Assistant.settings.lastCallAt = System.currentTimeMillis()
     }
 
     fun notifyReminder(ctx: Context, id: Int, title: String, text: String) {

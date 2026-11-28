@@ -74,9 +74,11 @@ class Tools(private val a: Assistant) {
         Spec("list_tasks", "List open tasks with due times (overdue flagged).", mapOf("include_done" to bool("Include completed")), emptyList()),
         Spec("complete_task", "Mark a task done.", mapOf("task" to str("Task title words or id")), listOf("task")),
         Spec("delete_task", "Delete a task.", mapOf("task" to str("Task title words or id")), listOf("task")),
-        Spec("call_me", "Schedule Lyra to ring the user's phone like an incoming call and say a message (e.g. 'call me in 20 minutes to remind me to leave').", mapOf(
+        Spec("call_me", "Call the user's phone (their real number via Twilio when set up, otherwise an in-app call) and say a message, now or later (e.g. 'call me in 20 minutes to remind me to leave').", mapOf(
             "message" to str("What to say when the user answers"),
             "in_minutes" to int("Minutes from now"), "at" to str("Or a local time YYYY-MM-DDTHH:MM")), listOf("message")),
+        Spec("text_me", "Send a text message (SMS) to the user's own phone number, e.g. an address, a list or a note to keep.", mapOf(
+            "message" to str("The text")), listOf("message")),
         Spec("battery_status", "Phone battery level and charging state.", emptyMap(), emptyList()),
         Spec("remember", "Save a lasting fact about the user (preferences, people, dates).", mapOf("fact" to str("The fact")), listOf("fact")),
         Spec("forget", "Forget saved facts that contain the given text.", mapOf("query" to str("Text to match")), listOf("query")),
@@ -184,8 +186,9 @@ class Tools(private val a: Assistant) {
                 else -> System.currentTimeMillis() + 5_000
             }
             Scheduler.scheduleCall(a.app, at, i.s("message"))
-            "I'll ring the user at ${java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at))}."
+            (if (a.twilio.configured && a.settings.callMode != "app") "I'll phone the user's number" else "I'll ring the user in the app") + " at ${java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at))}."
         }
+        "text_me" -> { a.twilio.text("${a.settings.assistantName}: ${i.s("message")}"); "Texted." }
         "battery_status" -> a.device.battery()
         "remember" -> { a.memory.remember(i.s("fact")); "Saved." }
         "forget" -> "Forgot ${a.memory.forget(i.s("query"))} fact(s)."

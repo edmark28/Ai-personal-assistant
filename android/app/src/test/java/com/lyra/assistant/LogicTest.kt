@@ -24,3 +24,25 @@ class LogicTest {
     @Test fun notAddressed() = assertNull(extract("I was telling my friend about Lyra yesterday"))
     @Test fun misheard() = assertEquals("call me in 5 minutes", extract("Lira call me in 5 minutes"))
 }
+
+class TwilioTest {
+    @Test fun normalizesNumbers() {
+        assertEquals("+639171234567", com.lyra.assistant.services.Twilio.normalize("+63 917 123 4567"))
+        assertEquals("+639171234567", com.lyra.assistant.services.Twilio.normalize("0063-917-123-4567"))
+        assertEquals("+15551234567", com.lyra.assistant.services.Twilio.normalize("+1 (555) 123-4567"))
+    }
+
+    @Test fun twimlIsEscapedAndRepeatsShortMessages() {
+        val x = com.lyra.assistant.services.Twilio.twiml("Hey, it's Lyra.", "Bills & <fees> are \"due\"", "Polly.Joanna-Neural")
+        org.junit.Assert.assertTrue(x.contains("Bills &amp; &lt;fees&gt; are &quot;due&quot;"))
+        org.junit.Assert.assertTrue(x.contains("Once more:"))
+        org.junit.Assert.assertFalse(x.contains("<fees>"))
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(x.byteInputStream()) // valid XML
+    }
+
+    @Test fun longBriefingsFitTwilioLimit() {
+        val x = com.lyra.assistant.services.Twilio.twiml("Hey, it's Lyra.", "word ".repeat(2000), "Polly.Joanna-Neural")
+        org.junit.Assert.assertTrue(x.length < 4000)
+        org.junit.Assert.assertFalse(x.contains("Once more:"))
+    }
+}

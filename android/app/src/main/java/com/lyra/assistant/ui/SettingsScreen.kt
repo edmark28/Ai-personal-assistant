@@ -47,8 +47,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
 import com.lyra.assistant.alerts.Scheduler
 import com.lyra.assistant.core.Assistant
+import com.lyra.assistant.services.Twilio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -103,11 +108,29 @@ fun SettingsScreen(onBack: () -> Unit) {
             "spotify" to "Spotify", "youtube music" to "YouTube Music", "youtube" to "YouTube",
             "apple music" to "Apple Music", "deezer" to "Deezer", "amazon music" to "Amazon Music")) { s.musicApp = it }
 
+        Section("REAL PHONE CALLS (TWILIO)")
+        Note("With Twilio she phones your actual number, even when the app is closed. Create an account at twilio.com, " +
+            "get a phone number (a trial can only call numbers you've verified in the console), then copy the Account SID " +
+            "and Auth Token from the console's home page.")
+        Field("Account SID", s.twilioSid, hint = "Starts with AC") { s.twilioSid = it }
+        Field("Auth Token", s.twilioToken, secret = true) { s.twilioToken = it }
+        Field("Twilio phone number", s.twilioFrom, keyboard = KeyboardType.Phone, hint = "The number she calls from, e.g. +15551234567") { s.twilioFrom = it }
+        Field("Your phone number", s.myPhone, keyboard = KeyboardType.Phone, hint = "Full international format, e.g. +639171234567") { s.myPhone = it }
+        Choice("How she calls you", s.callMode, listOf(
+            "phone" to "Call my real number (falls back to the app if it fails)",
+            "both" to "Call my number and ring in the app",
+            "app" to "Ring in the app only",
+        )) { s.callMode = it }
+        Choice("Her voice on calls", s.callVoice, Twilio.VOICES) { s.callVoice = it }
+        Toggle("Text me the message if I miss the call", s.textIfMissed) { s.textIfMissed = it }
+        Toggle("Always text me a copy", s.smsCopy) { s.smsCopy = it }
+        TwilioTest()
+
         Section("CALLS & BRIEFINGS")
         Toggle("Call me for important email", s.callOnImportantEmail) { s.callOnImportantEmail = it }
         Field("Quiet hours", s.quietHours, hint = "e.g. 23-7: no automatic calls overnight") { s.quietHours = it }
         Field("Morning briefing call", s.morningBriefing, hint = "HH:MM, e.g. 07:30 (blank = off)") { s.morningBriefing = it }
-        ActionButton("Test: have her call me in 5 seconds") {
+        ActionButton("Test: have her call me in 5 seconds (using the setting above)") {
             Scheduler.scheduleCall(ctx, System.currentTimeMillis() + 5000, "This is a test call. If you can hear me, everything works.")
         }
 
@@ -191,6 +214,26 @@ private fun ActionButton(text: String, onClick: () -> Unit) {
         .clickable(onClick = onClick).padding(14.dp)) {
         Text(text, color = Hud.cyanSoft, fontSize = 14.sp)
     }
+}
+
+@Composable
+private fun TwilioTest() {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf(Scheduler.lastPhoneError?.let { "Last call failed: $it" } ?: "") }
+    ActionButton("Test: call my phone now") {
+        val t = Assistant.twilio
+        if (!t.configured) { status = "Fill in all four Twilio fields first."; return@ActionButton }
+        status = "Calling…"
+        scope.launch {
+            status = withContext(Dispatchers.IO) {
+                try {
+                    t.call(Scheduler.greeting(), "This is a test call. If you can hear me, phone calls are working.")
+                    "Calling ${Twilio.normalize(Assistant.settings.myPhone)} now. Your phone should ring in a few seconds."
+                } catch (e: Exception) { e.message ?: "Call failed." }
+            }
+        }
+    }
+    if (status.isNotBlank()) Text(status, color = if (status.startsWith("Calling")) Hud.green else Hud.amber, fontSize = 13.sp)
 }
 
 @Composable

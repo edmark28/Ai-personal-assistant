@@ -74,16 +74,12 @@ class IncomingCallActivity : ComponentActivity() {
             Assistant.mode.value = Mode.THINKING
             Assistant.scope.launch {
                 val text = try {
-                    Assistant.brain.oneshot(
-                        "Good morning! Give me my morning briefing as if on a phone call. Use your tools to check the weather " +
-                            "and forecast, unread email (call out anything important), today's calendar, my tasks (overdue first), " +
-                            "and traffic to work if my work address is set. Spoken style, about 120 to 200 words, most important first. " +
-                            "Skip anything that isn't set up without dwelling on it.", BetaOutputConfig.Effort.MEDIUM)
+                    Scheduler.greeting() + " " + Assistant.brain.oneshot(Scheduler.BRIEFING_PROMPT, BetaOutputConfig.Effort.MEDIUM)
                 } catch (e: Exception) { "Good morning! I couldn't put your briefing together just now: ${e.message}" }
                 Assistant.say(text.ifBlank { "Good morning! Add my API key in settings and I'll brief you every morning." })
             }
         } else {
-            Assistant.say(message)
+            Assistant.say(Scheduler.greeting() + " " + message)
         }
         finish()
     }
