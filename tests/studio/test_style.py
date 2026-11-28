@@ -149,3 +149,19 @@ def test_ass_text_stays_inside_safe_area(ffmpeg_available, tmp_path):
         row = data[y * 1080:(y + 1) * 1080]
         assert max(row[930:]) <= 128, f"text in right margin at row {y}"
         assert max(row[:90]) <= 128, f"text in left margin at row {y}"
+
+
+# --- HDR to SDR (final review I6 / R18) ----------------------------------------------------------
+def test_to_sdr_tonemaps_hdr_with_zscale():
+    f = style.to_sdr("arib-std-b67", zscale=True)
+    assert f.startswith("zscale=tin=arib-std-b67:pin=bt2020:min=bt2020nc:t=linear")
+    assert "tonemap=tonemap=hable" in f and f.endswith("format=yuv420p")
+
+
+def test_to_sdr_wide_gamut_sdr_converts_without_tonemap():
+    f = style.to_sdr("bt2020-10", zscale=True)
+    assert "tonemap" not in f and "t=bt709:p=bt709:m=bt709" in f
+
+
+def test_to_sdr_fallback_without_zscale():
+    assert style.to_sdr("smpte2084", zscale=False) == "colorspace=all=bt709:iall=bt2020:format=yuv420p"

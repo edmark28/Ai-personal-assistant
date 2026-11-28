@@ -1,12 +1,15 @@
 """ffmpeg renderer: per-segment intermediates, join with dissolves, burn text."""
+import logging
 import shutil
 import subprocess
 from pathlib import Path
 
 from .. import config
 from . import proc, style
-from .analyze import has_vidstab
+from .analyze import has_vidstab, has_zscale
 from .models import ClipInfo, Segment, Variant
+
+log = logging.getLogger("lyra.studio")
 
 XFADE = 0.25
 _INTERMEDIATE = ["-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p",
@@ -34,6 +37,12 @@ def render_segment(seg: Segment, clip: ClipInfo, out: Path, work: Path) -> Path:
     dur = seg.out_duration
 
     chain = []
+    if clip.hdr_transfer:
+        zscale = has_zscale()
+        if not zscale:
+            log.warning("studio: %s is HDR (%s) but this ffmpeg has no zscale filter, so it is converted "
+                        "without tone mapping; colors may look flat", clip.name, clip.hdr_transfer)
+        chain.append(style.to_sdr(clip.hdr_transfer, zscale))
     if has_vidstab():
         trf = Path(f"{out.stem}.trf")  # relative to cwd=work
         _run([config.FFMPEG, "-y", "-v", "error", *trim, "-i", src,

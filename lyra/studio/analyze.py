@@ -1,5 +1,6 @@
 """Clip analysis: ffprobe metadata and keyframe extraction."""
 import json
+import re
 import subprocess
 from fractions import Fraction
 from functools import lru_cache
@@ -28,6 +29,18 @@ def _fps(stream: dict) -> float:
         return 0.0
 
 
+HDR_TRANSFERS = ("smpte2084", "arib-std-b67")  # HDR10/Dolby Vision PQ, HLG (iPhone default)
+
+
+def _hdr_transfer(stream: dict) -> str:
+    """Transfer to convert from for HDR or 10-bit BT.2020 phone footage; "" for ordinary SDR."""
+    trc = stream.get("color_transfer", "")
+    if trc in HDR_TRANSFERS:
+        return trc
+    ten_bit = re.search(r"p1[0-6]", stream.get("pix_fmt", "")) is not None
+    return "bt2020-10" if ten_bit and stream.get("color_primaries") == "bt2020" else ""
+
+
 def probe(path: Path) -> ClipInfo:
     path = Path(path)
     try:
@@ -46,6 +59,7 @@ def probe(path: Path) -> ClipInfo:
         width=int(video["width"]), height=int(video["height"]),
         rotation=_rotation(video),
         has_audio=any(s.get("codec_type") == "audio" for s in streams),
+        hdr_transfer=_hdr_transfer(video),
     )
 
 
@@ -66,9 +80,16 @@ def keyframes(clip: ClipInfo, out_dir: Path, every: float = 2.0, max_frames: int
 
 
 @lru_cache(maxsize=1)
-def has_vidstab() -> bool:
+def _filters() -> str:
     try:
-        out = proc.run([config.FFMPEG, "-hide_banner", "-filters"], timeout=proc.PROBE_TIMEOUT, text=True).stdout
+        return proc.run([config.FFMPEG, "-hide_banner", "-filters"], timeout=proc.PROBE_TIMEOUT, text=True).stdout
     except (OSError, subprocess.CalledProcessError, proc.ProcTimeout):
-        return False
-    return "vidstabdetect" in out
+        return ""
+
+
+def has_vidstab() -> bool:
+    return "vidstabdetect" in _filters()
+
+
+def has_zscale() -> bool:
+    return " zscale " in _filters()

@@ -93,3 +93,23 @@ def test_render_font_dir_with_special_chars(ffmpeg_available, tmp_path, monkeypa
     v = _variant([Segment("c.mp4", 0, 2, "none", [TextLine("Hello there", 0.3, 1.7, "visual")])])
     out = render.render_variant(v, {"c.mp4": probe(src)}, tmp_path / "o.mp4", tmp_path / "work")
     assert probe(out).height == 1920
+
+
+# --- Phone HDR clips come out as SDR BT.709 (final review I6 / R18) ------------------------------
+def _color_tags(video):
+    import json
+    out = subprocess.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json",
+                          str(video)], check=True, capture_output=True).stdout
+    s = json.loads(out)["streams"][0]
+    return s["pix_fmt"], s.get("color_transfer"), s.get("color_primaries")
+
+
+@pytest.mark.parametrize("zscale", [True, False])
+def test_render_segment_hlg_clip_is_sdr_bt709(ffmpeg_available, tmp_path, monkeypatch, caplog, zscale):
+    src = make_clip(tmp_path / "hlg.mov", 2, 360, 640, 30, hdr=("arib-std-b67", "bt2020"))
+    clip = probe(src)
+    monkeypatch.setattr(render, "has_zscale", lambda: zscale)
+    out = render.render_segment(Segment(clip.name, 0, 1.5), clip, tmp_path / "seg.mp4", tmp_path / "w")
+    assert _color_tags(out) == ("yuv420p", "bt709", "bt709")
+    warned = any("tone" in r.getMessage().lower() for r in caplog.records)
+    assert warned is (not zscale)

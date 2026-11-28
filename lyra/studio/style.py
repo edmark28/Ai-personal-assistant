@@ -27,6 +27,21 @@ def grade() -> str:
             "unsharp=5:5:0.6")
 
 
+def to_sdr(transfer: str, zscale: bool) -> str:
+    """Convert HDR / 10-bit BT.2020 phone footage to 8-bit SDR BT.709 (comma-joinable, goes first in a chain).
+
+    With zscale: PQ/HLG are linearised and tone-mapped (hable); BT.2020 SDR only changes primaries.
+    Without zscale: a plain colorspace conversion (no tone mapping; HDR highlights will look flat).
+    """
+    if not zscale:
+        return "colorspace=all=bt709:iall=bt2020:format=yuv420p"
+    src = f"zscale=tin={transfer}:pin=bt2020:min=bt2020nc"
+    if transfer not in ("smpte2084", "arib-std-b67"):
+        return f"{src}:t=bt709:p=bt709:m=bt709:r=tv,format=yuv420p"
+    return (f"{src}:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+            "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+
+
 def fit_vertical(clip: ClipInfo) -> str:
     """Fill 1080x1920. Rotation is applied by ffmpeg autorotate (left on)."""
     fill = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"

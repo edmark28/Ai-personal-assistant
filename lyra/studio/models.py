@@ -23,6 +23,7 @@ class ClipInfo:
     height: int
     rotation: int
     has_audio: bool
+    hdr_transfer: str = ""  # "" for SDR; else the source transfer (smpte2084, arib-std-b67, bt2020-10)
 
     @property
     def is_vertical(self) -> bool:

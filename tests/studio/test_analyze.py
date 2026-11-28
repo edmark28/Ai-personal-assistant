@@ -53,3 +53,12 @@ def test_probe_rejects_non_video(tmp_path):
     f.write_text("hello")
     with pytest.raises(ValueError):
         analyze.probe(f)
+
+
+# --- Phone HDR / 10-bit BT.2020 detection (final review I6 / R18) --------------------------------
+@pytest.mark.parametrize("hdr, want", [(("arib-std-b67", "bt2020"), "arib-std-b67"),
+                                       (("smpte2084", "bt2020"), "smpte2084"),
+                                       (("bt2020-10", "bt2020"), "bt2020-10"),
+                                       (None, "")])
+def test_probe_detects_hdr_transfer(clip, hdr, want):
+    assert clip(seconds=1, w=320, h=568, fps=30, hdr=hdr).hdr_transfer == want
