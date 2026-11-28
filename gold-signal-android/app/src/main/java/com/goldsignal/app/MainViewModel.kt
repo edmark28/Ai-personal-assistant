@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.goldsignal.app.alerts.SignalAlerts
+import com.goldsignal.app.core.Backtest
+import com.goldsignal.app.core.BacktestResult
 import com.goldsignal.app.core.Candle
 import com.goldsignal.app.core.Signal
 import com.goldsignal.app.core.SignalEngine
@@ -12,7 +14,9 @@ import com.goldsignal.app.data.MarketData
 import com.goldsignal.app.data.Settings
 import com.goldsignal.app.data.SettingsStore
 import com.goldsignal.app.data.TradeStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +34,13 @@ data class SignalState(
     val h1: List<Candle> = emptyList(),
 )
 
+data class BacktestState(
+    val loading: Boolean = false,
+    val result: BacktestResult? = null,
+    val source: String = "",
+    val error: String? = null,
+)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val market = MarketData()
     private val tradeStore = TradeStore(app)
@@ -45,6 +56,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     private var refreshJob: Job? = null
+
+    private val _backtest = MutableStateFlow(BacktestState())
+    val backtest: StateFlow<BacktestState> = _backtest.asStateFlow()
+
+    fun runBacktest() {
+        if (_backtest.value.loading) return
+        viewModelScope.launch {
+            _backtest.update { it.copy(loading = true, error = null) }
+            try {
+                val snap = market.loadHistory(_settings.value.twelveDataKey)
+                val result = withContext(Dispatchers.Default) { Backtest.run(snap.m15, snap.h1) }
+                _backtest.value = BacktestState(false, result, snap.source, null)
+            } catch (e: Exception) {
+                _backtest.update { it.copy(loading = false, error = e.message ?: "Couldn't load price history.") }
+            }
+        }
+    }
 
     init {
         SignalAlerts.schedule(app, _settings.value.alertsEnabled)

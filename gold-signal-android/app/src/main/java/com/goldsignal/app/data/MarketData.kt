@@ -35,6 +35,20 @@ class MarketData {
         }
     }
 
+    /** Longer history for the backtest: about 60 days of 15M (Yahoo's limit) and 1 year of 1H. */
+    suspend fun loadHistory(twelveDataKey: String): MarketSnapshot = coroutineScope {
+        if (twelveDataKey.isNotBlank()) {
+            val m15 = async { twelveData("15min", twelveDataKey, 5000) }
+            val h1 = async { twelveData("1h", twelveDataKey, 5000) }
+            MarketSnapshot(m15.await(), h1.await(), "XAU/USD spot · Twelve Data")
+        } else {
+            // Yahoo serves at most ~60 days of 15M; fall back to 1 month if it refuses.
+            val m15 = async { runCatching { yahoo("15m", "60d") }.getOrElse { yahoo("15m", "1mo") } }
+            val h1 = async { yahoo("60m", "1y") }
+            MarketSnapshot(m15.await(), h1.await(), "Gold futures (GC=F) · Yahoo Finance")
+        }
+    }
+
     private suspend fun yahoo(interval: String, range: String): List<Candle> {
         val json = get("https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?interval=$interval&range=$range")
         val result = JSONObject(json).getJSONObject("chart").getJSONArray("result").getJSONObject(0)
@@ -52,10 +66,10 @@ class MarketData {
         return out
     }
 
-    private suspend fun twelveData(interval: String, key: String): List<Candle> {
+    private suspend fun twelveData(interval: String, key: String, size: Int = 400): List<Candle> {
         val k = URLEncoder.encode(key.trim(), "UTF-8")
         val json = JSONObject(
-            get("https://api.twelvedata.com/time_series?symbol=XAU/USD&interval=$interval&outputsize=400&timezone=UTC&apikey=$k")
+            get("https://api.twelvedata.com/time_series?symbol=XAU/USD&interval=$interval&outputsize=$size&timezone=UTC&apikey=$k")
         )
         if (json.optString("status") == "error") {
             throw IllegalStateException("Twelve Data: ${json.optString("message", "request failed")}")

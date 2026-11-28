@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import com.goldsignal.app.alerts.SignalAlerts
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.goldsignal.app.core.Action
 import com.goldsignal.app.ui.AddTradeDialog
+import com.goldsignal.app.ui.BacktestScreen
 import com.goldsignal.app.ui.Bg
 import com.goldsignal.app.ui.Gold
 import com.goldsignal.app.ui.GoldTheme
@@ -84,6 +86,9 @@ private fun App(vm: MainViewModel) {
     val signal by vm.signal.collectAsState()
     val trades by vm.trades.collectAsState()
     val settings by vm.settings.collectAsState()
+    val backtest by vm.backtest.collectAsState()
+    var showBacktest by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showBacktest) { showBacktest = false }
 
     Scaffold(
         containerColor = Bg,
@@ -92,7 +97,7 @@ private fun App(vm: MainViewModel) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i },
+                        onClick = { tab = i; showBacktest = false },
                         icon = { Icon(t.icon, contentDescription = t.label) },
                         label = { Text(t.label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -108,9 +113,14 @@ private fun App(vm: MainViewModel) {
         },
     ) { padding ->
         val m = Modifier.padding(padding)
-        when (tab) {
+        if (showBacktest) {
+            BacktestScreen(backtest, settings, m, onRun = vm::runBacktest, onBack = { showBacktest = false })
+        } else when (tab) {
             0 -> SignalScreen(signal, trades, settings, m, onRefresh = vm::refresh, onLog = { s ->
                 draft = TradeDraft(direction = if (s.action == Action.SELL) Action.SELL else Action.BUY, entry = s.price)
+            }, backtest = backtest, onOpenBacktest = {
+                showBacktest = true
+                if (backtest.result == null) vm.runBacktest()
             })
             1 -> JournalScreen(trades, m, onAdd = { draft = TradeDraft() }, onDelete = vm::deleteTrade)
             2 -> ProgressScreen(trades, settings, m)

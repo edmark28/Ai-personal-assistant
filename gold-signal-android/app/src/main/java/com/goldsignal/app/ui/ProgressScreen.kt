@@ -138,7 +138,7 @@ private fun StatTile(label: String, value: Double, modifier: Modifier) {
 }
 
 @Composable
-private fun EquityChart(values: List<Double>) {
+fun EquityChart(values: List<Double>) {
     val all = values + 0.0
     val min = all.min()
     val max = all.max()

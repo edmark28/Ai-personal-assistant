@@ -19,6 +19,25 @@ When a **new** BUY or SELL appears, you get a notification with entry, SL, TP1 a
 - On Android 13+ the app asks for notification permission on first launch.
 - If alerts arrive late, set the app's battery usage to **Unrestricted** in Android settings. Battery savers can delay background checks.
 
+## Backtest (signal track record)
+
+On the Signal screen, tap **Run backtest** under "Track record". The app downloads about 2 months of 15-minute candles and replays the **exact same signal rules** candle by candle. At each step it only sees data that existed at that moment, so it can't cheat by looking ahead. Every BUY/SELL is traded the way the app recommends:
+
+- Stop loss hit first → **−1R** (R = the amount you risk per trade)
+- TP1 hit first → half closed at **+1R**, stop moved to breakeven. The rest either reaches TP2 (**+1.5R** total) or is stopped at breakeven (**+0.5R**).
+- Still open after 12 hours → closed at market
+- Stop and target in the same candle → counted as a loss (worst case). A $0.30 spread is charged on every trade.
+
+It shows:
+- **Win rate**: how often TP1 was reached before the stop
+- total and average R, and profit factor
+- the equity curve
+- BUY vs SELL results
+- the worst losing streak and the max drawdown
+- if your balance is set, all of that in dollars at your risk size
+
+Win rate alone can mislead. Check total R and profit factor too: a profit factor above 1 means the rules made money.
+
 ## How the signal works
 
 It follows the playbook of a disciplined intraday gold trader:
@@ -58,7 +77,7 @@ To build it yourself, open this folder in Android Studio and press Run, or use:
 
 ```
 app/src/main/java/com/goldsignal/app/
-  core/       Pure Kotlin: Indicators (EMA, RSI, ATR, MACD), SignalEngine, AlertPolicy, Journal stats
+  core/       Pure Kotlin: Indicators (EMA, RSI, ATR, MACD), SignalEngine, Backtest, AlertPolicy, Journal stats
   alerts/     Notifications + 15-minute background check (WorkManager)
   data/       MarketData (Yahoo / Twelve Data), TradeStore (JSON file), SettingsStore
   ui/         Jetpack Compose screens

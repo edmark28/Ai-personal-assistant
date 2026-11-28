@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.goldsignal.app.BacktestState
 import com.goldsignal.app.SignalState
 import com.goldsignal.app.core.Action
 import com.goldsignal.app.core.Signal
@@ -55,6 +56,8 @@ fun SignalScreen(
     modifier: Modifier,
     onRefresh: () -> Unit,
     onLog: (Signal) -> Unit,
+    backtest: BacktestState,
+    onOpenBacktest: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
     val today = Stats.overview(trades, LocalDate.now(zone), zone).today
@@ -101,6 +104,7 @@ fun SignalScreen(
             PriceChartCard(state.m15, state.h1, s)
             if (s.action != Action.WAIT) LevelsCard(s, settings)
             WhyCard(s)
+            BacktestTeaser(backtest, onOpenBacktest)
             if (s.action != Action.WAIT) {
                 Button(
                     onClick = { onLog(s) },
