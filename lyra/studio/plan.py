@@ -126,7 +126,7 @@ _CLAIM_STEMS = ("review", "rated", "rating", "stars", "sold", "left", "only", "g
 _CLAIM_WORDS = re.compile(
     r"\b(?:reviews?|rated|rating|stars?|sold|left|only|guarantee|guaranteed|best|bestsellers?|waterproof|lasts|"
     r"proven|certified|original|authentic|legit|recommends?|recommended|limited)\b|#1(?!\d)", re.I)
-_CURRENCY = "₱$€£¥"
+_CURRENCY = "₱$€£¥%"
 MIN_SOURCE_WORDS, MIN_SOURCE_CHARS = 3, 12
 
 
@@ -152,7 +152,7 @@ def _claim_errors(text: str, backing: str) -> list[str]:
     if missing:
         why.append(f"uses number {', '.join(missing)}")
     if not backing and any(ch in text for ch in _CURRENCY):
-        why.append("contains a price")
+        why.append("contains a price or percent")
     words = sorted({m.group(0).lower() for m in _CLAIM_WORDS.finditer(text) if not _has_claim(m.group(0), backing)})
     if words:
         why.append(f"uses the claim word {', '.join(repr(w) for w in words)}")

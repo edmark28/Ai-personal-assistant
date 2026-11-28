@@ -205,6 +205,7 @@ def test_validate_rejects_numeric_claim_tagged_visual():
     assert _one_line("Rated by 10,000 buyers")
     assert _one_line("Only 3 left now")
     assert _one_line("Just ₱199 today")
+    assert _one_line("Huge % savings here")
 
 
 def test_validate_rejects_claim_word_tagged_visual():
