@@ -64,7 +64,7 @@ def _join_graph(durations: list[float], transitions: set[int], ass_name: str) ->
     """Filter graph joining N inputs; returns (graph, segment start times in output)."""
     parts = []
     for i in range(len(durations)):
-        parts.append(f"[{i}:v]settb=AVTB,fps={style.FPS},format=yuv420p,setsar=1[v{i}]")
+        parts.append(f"[{i}:v]fps={style.FPS},settb=AVTB,format=yuv420p,setsar=1[v{i}]")
         parts.append(f"[{i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a{i}]")
     starts = [0.0]
     cur_len = durations[0]
