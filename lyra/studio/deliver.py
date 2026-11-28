@@ -45,13 +45,13 @@ def publish(drive, product: str, videos: list[Path], plan: EditPlan) -> str:
 
 def notify_ready(product: str, n: int) -> None:
     _alert(f"{n} videos ready for {product}", "info")
-    _sms(f"Lyra: {n} videos ready for {product} in Drive > Lyra Studio > Ready.")
+    _sms(f"{n} videos ready for {product} in Drive > Lyra Studio > Ready.")
 
 
 def notify_failed(product: str, reason: str, final: bool) -> None:
     again = "" if final else " I'll try again."
     _alert(f"Couldn't finish the videos for {product}: {reason}.{again}", "warn")
-    _sms(f"Lyra: I couldn't finish the videos for {product} ({reason}).{again}")
+    _sms(f"I couldn't finish the videos for {product} ({reason}).{again}")
 
 
 def cleanup(work_root: Path, days: int = 7) -> None:
