@@ -7,7 +7,17 @@ A simple, dark, gold-themed Android app with four tabs:
 | **Signal** | Live gold price and a **BUY / SELL / WAIT** call with a confidence score. Includes entry, stop loss, two take-profits, a suggested lot size for your risk, and the reasons behind the call. Refreshes every minute. |
 | **Journal** | Log each trade (direction, lots, entry/exit, or your broker's exact P/L). Trades are grouped by day with a daily total. |
 | **Progress** | Shows your P/L for today, this week, this month and all time. Also: win rate, average win/loss, profit factor, an equity curve, and daily bars for the last 14 trading days. |
-| **Settings** | Balance, risk % per trade, daily loss limit, daily target, contract size, and an optional price-data key. |
+| **Settings** | Balance, risk % per trade, daily loss limit, daily target, contract size, signal alerts, and an optional price-data key. |
+
+## Push notifications
+
+When a **new** BUY or SELL appears, you get a notification with entry, SL, TP1 and TP2. Tap it to open the app.
+
+- It checks in the background **every 15 minutes, even with the app closed**. That's the shortest interval Android allows. While the app is open, it checks every minute.
+- One alert per signal: a BUY that stays a BUY doesn't keep pinging you. The same direction won't alert again within an hour, so a setup that keeps flipping between BUY and WAIT won't spam you. A reversal (BUY → SELL) alerts right away.
+- Only signals at or above your minimum confidence are sent (default 60%; change it in **Settings → Signal alerts**).
+- On Android 13+ the app asks for notification permission on first launch.
+- If alerts arrive late, set the app's battery usage to **Unrestricted** in Android settings. Battery savers can delay background checks.
 
 ## How the signal works
 
@@ -48,7 +58,8 @@ To build it yourself, open this folder in Android Studio and press Run, or use:
 
 ```
 app/src/main/java/com/goldsignal/app/
-  core/       Pure Kotlin: Indicators (EMA, RSI, ATR, MACD), SignalEngine, Journal stats
+  core/       Pure Kotlin: Indicators (EMA, RSI, ATR, MACD), SignalEngine, AlertPolicy, Journal stats
+  alerts/     Notifications + 15-minute background check (WorkManager)
   data/       MarketData (Yahoo / Twelve Data), TradeStore (JSON file), SettingsStore
   ui/         Jetpack Compose screens
   MainActivity.kt, MainViewModel.kt

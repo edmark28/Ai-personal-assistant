@@ -1,6 +1,16 @@
 package com.goldsignal.app.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import com.goldsignal.app.alerts.SignalAlerts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +46,14 @@ fun SettingsScreen(settings: Settings, modifier: Modifier, onSave: (Settings) ->
     var lossLimit by remember(settings) { mutableStateOf(fmt(settings.dailyLossLimit)) }
     var target by remember(settings) { mutableStateOf(fmt(settings.dailyTarget)) }
     var apiKey by remember(settings) { mutableStateOf(settings.twelveDataKey) }
+    var alerts by remember(settings) { mutableStateOf(settings.alertsEnabled) }
+    var minConf by remember(settings) { mutableStateOf(settings.alertMinConfidence.toString()) }
     var saved by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var permissionGranted by remember { mutableStateOf(SignalAlerts.canNotify(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissionGranted = it
+    }
 
     fun d(s: String, default: Double) = s.trim().replace(",", "").toDoubleOrNull() ?: default
 
@@ -53,6 +70,34 @@ fun SettingsScreen(settings: Settings, modifier: Modifier, onSave: (Settings) ->
             Text("Pros risk 0.5–2% per trade. That way 10 losses in a row won't wipe you out.", color = Muted, fontSize = 12.sp)
             NumField("Daily loss limit ($)", lossLimit) { lossLimit = it; saved = false }
             NumField("Daily profit target ($)", target) { target = it; saved = false }
+        }
+
+        Panel {
+            SectionTitle("Signal alerts")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Push notification on new BUY / SELL")
+                    Text("Checks every 15 minutes, even when the app is closed.", color = Muted, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = alerts,
+                    onCheckedChange = {
+                        alerts = it; saved = false
+                        if (it && !permissionGranted && Build.VERSION.SDK_INT >= 33) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Gold),
+                )
+            }
+            NumField("Only alert at confidence ≥ (%)", minConf) { minConf = it; saved = false }
+            if (alerts && !permissionGranted) {
+                Banner("Notifications are blocked. Allow them in Android Settings → Apps → Gold Signal.", Amber)
+            }
+            Text(
+                "Tip: if alerts arrive late, set Gold Signal's battery usage to \"Unrestricted\" in Android settings.",
+                color = Muted, fontSize = 12.sp,
+            )
         }
 
         Panel {
@@ -80,13 +125,15 @@ fun SettingsScreen(settings: Settings, modifier: Modifier, onSave: (Settings) ->
         Button(
             onClick = {
                 onSave(
-                    Settings(
+                    settings.copy(
                         balance = d(balance, 0.0),
                         riskPercent = d(risk, 1.0).coerceIn(0.01, 100.0),
                         contractSize = d(contract, 100.0).takeIf { it > 0 } ?: 100.0,
                         dailyLossLimit = d(lossLimit, 0.0),
                         dailyTarget = d(target, 0.0),
                         twelveDataKey = apiKey.trim(),
+                        alertsEnabled = alerts,
+                        alertMinConfidence = (minConf.trim().toIntOrNull() ?: 60).coerceIn(50, 95),
                     )
                 )
                 saved = true

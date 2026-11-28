@@ -1,6 +1,10 @@
 package com.goldsignal.app
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import com.goldsignal.app.alerts.SignalAlerts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,7 +50,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        askForNotificationsOnce()
         setContent { GoldTheme { App(vm) } }
+    }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Android 13+ needs permission for signal alerts. Ask once on first launch; Settings can ask again. */
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33 || SignalAlerts.canNotify(this)) return
+        val prefs = getSharedPreferences("alerts", MODE_PRIVATE)
+        if (prefs.getBoolean("askedPermission", false)) return
+        prefs.edit().putBoolean("askedPermission", true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
 

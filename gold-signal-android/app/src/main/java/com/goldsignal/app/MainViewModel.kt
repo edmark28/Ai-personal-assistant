@@ -3,6 +3,7 @@ package com.goldsignal.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.goldsignal.app.alerts.SignalAlerts
 import com.goldsignal.app.core.Signal
 import com.goldsignal.app.core.SignalEngine
 import com.goldsignal.app.core.Trade
@@ -43,6 +44,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var refreshJob: Job? = null
 
     init {
+        SignalAlerts.schedule(app, _settings.value.alertsEnabled)
         // Refresh the signal every minute while the app is open.
         viewModelScope.launch {
             while (true) {
@@ -60,6 +62,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val snap = market.load(_settings.value.twelveDataKey)
                 val sig = SignalEngine.analyze(snap.m15, snap.h1, System.currentTimeMillis())
                 _signal.value = SignalState(false, sig, snap.source, System.currentTimeMillis(), null)
+                SignalAlerts.process(getApplication(), sig)
             } catch (e: Exception) {
                 _signal.update {
                     it.copy(loading = false, error = e.message ?: "Couldn't load prices. Check your internet.")
@@ -82,6 +85,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val keyChanged = s.twelveDataKey != _settings.value.twelveDataKey
         _settings.value = s
         settingsStore.save(s)
+        SignalAlerts.schedule(getApplication(), s.alertsEnabled)
         if (keyChanged) refresh()
     }
 }

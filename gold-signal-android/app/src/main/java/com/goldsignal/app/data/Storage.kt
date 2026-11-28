@@ -60,6 +60,8 @@ data class Settings(
     val dailyLossLimit: Double = 0.0,
     val dailyTarget: Double = 0.0,
     val twelveDataKey: String = "",
+    val alertsEnabled: Boolean = true,
+    val alertMinConfidence: Int = 60,
 )
 
 class SettingsStore(context: Context) {
@@ -72,6 +74,8 @@ class SettingsStore(context: Context) {
         dailyLossLimit = prefs.getFloat("dailyLossLimit", 0f).toDouble(),
         dailyTarget = prefs.getFloat("dailyTarget", 0f).toDouble(),
         twelveDataKey = prefs.getString("twelveDataKey", "") ?: "",
+        alertsEnabled = prefs.getBoolean("alertsEnabled", true),
+        alertMinConfidence = prefs.getInt("alertMinConfidence", 60),
     )
 
     fun save(s: Settings) {
@@ -82,6 +86,8 @@ class SettingsStore(context: Context) {
             .putFloat("dailyLossLimit", s.dailyLossLimit.toFloat())
             .putFloat("dailyTarget", s.dailyTarget.toFloat())
             .putString("twelveDataKey", s.twelveDataKey)
+            .putBoolean("alertsEnabled", s.alertsEnabled)
+            .putInt("alertMinConfidence", s.alertMinConfidence)
             .apply()
     }
 }
