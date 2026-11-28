@@ -47,6 +47,7 @@ fun SettingsScreen(settings: Settings, modifier: Modifier, onSave: (Settings) ->
     var target by remember(settings) { mutableStateOf(fmt(settings.dailyTarget)) }
     var apiKey by remember(settings) { mutableStateOf(settings.twelveDataKey) }
     var alerts by remember(settings) { mutableStateOf(settings.alertsEnabled) }
+    var sessionOnly by remember(settings) { mutableStateOf(settings.sessionOnly) }
     var minConf by remember(settings) { mutableStateOf(settings.alertMinConfidence.toString()) }
     var saved by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -70,6 +71,26 @@ fun SettingsScreen(settings: Settings, modifier: Modifier, onSave: (Settings) ->
             Text("Pros risk 0.5–2% per trade. That way 10 losses in a row won't wipe you out.", color = Muted, fontSize = 12.sp)
             NumField("Daily loss limit ($)", lossLimit) { lossLimit = it; saved = false }
             NumField("Daily profit target ($)", target) { target = it; saved = false }
+        }
+
+        Panel {
+            SectionTitle("Trading hours")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Only trade London & New York hours")
+                    Text(
+                        "08:00–17:00 London time and 08:00–17:00 New York time, weekdays. Outside these " +
+                            "hours the signal says WAIT and no alerts are sent.",
+                        color = Muted, fontSize = 12.sp,
+                    )
+                }
+                Switch(
+                    checked = sessionOnly,
+                    onCheckedChange = { sessionOnly = it; saved = false },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Gold),
+                )
+            }
+            Text("Daylight saving is handled for both cities automatically.", color = Muted, fontSize = 12.sp)
         }
 
         Panel {
@@ -133,6 +154,7 @@ fun SettingsScreen(settings: Settings, modifier: Modifier, onSave: (Settings) ->
                         dailyTarget = d(target, 0.0),
                         twelveDataKey = apiKey.trim(),
                         alertsEnabled = alerts,
+                        sessionOnly = sessionOnly,
                         alertMinConfidence = (minConf.trim().toIntOrNull() ?: 60).coerceIn(50, 95),
                     )
                 )

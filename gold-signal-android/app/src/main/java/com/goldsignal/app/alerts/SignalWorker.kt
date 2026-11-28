@@ -14,7 +14,7 @@ class SignalWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (!settings.alertsEnabled) return Result.success()
         return try {
             val snap = MarketData().load(settings.twelveDataKey)
-            val signal = SignalEngine.analyze(snap.m15, snap.h1, System.currentTimeMillis())
+            val signal = SignalEngine.analyze(snap.m15, snap.h1, System.currentTimeMillis(), settings.sessionOnly)
             SignalAlerts.process(applicationContext, signal)
             Result.success()
         } catch (e: Exception) {

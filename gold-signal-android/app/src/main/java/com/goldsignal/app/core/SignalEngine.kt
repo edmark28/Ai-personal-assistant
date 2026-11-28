@@ -48,7 +48,11 @@ object SignalEngine {
     const val TP1_ATR = 1.5
     const val TP2_ATR = 3.0
 
-    fun analyze(m15: List<Candle>, h1: List<Candle>, nowMillis: Long): Signal {
+    /**
+     * @param sessionOnly when true, signals outside London/New York hours become WAIT.
+     *   When false they're allowed, but with lower confidence.
+     */
+    fun analyze(m15: List<Candle>, h1: List<Candle>, nowMillis: Long, sessionOnly: Boolean = false): Signal {
         require(m15.size >= 60) { "Not enough 15-minute data (${m15.size} bars)" }
         require(h1.size >= 210) { "Not enough 1-hour data (${h1.size} bars)" }
 
@@ -141,9 +145,15 @@ object SignalEngine {
         if (weekend || nowMillis - lastBar > 2 * 60 * 60 * 1000L) {
             warnings += "The market looks closed or the data is delayed. Don't trade on this."
             action = Action.WAIT
-        } else if (hour !in 7..20) {
-            penalty = 15
-            warnings += "Asian session: gold is less liquid. Breakouts often fail."
+        } else if (!Sessions.isOpen(nowMillis)) {
+            if (sessionOnly) {
+                if (action != Action.WAIT) warnings += "A ${action.name} setup formed, but it's outside London/New York hours (session filter is on)."
+                else warnings += "Outside London/New York hours. The session filter is on."
+                action = Action.WAIT
+            } else {
+                penalty = 15
+                warnings += "Outside London/New York hours: gold is less liquid. Breakouts often fail."
+            }
         }
 
         val confidence = if (action == Action.WAIT) {

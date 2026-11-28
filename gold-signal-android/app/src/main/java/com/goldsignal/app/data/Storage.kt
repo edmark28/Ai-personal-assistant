@@ -62,6 +62,7 @@ data class Settings(
     val twelveDataKey: String = "",
     val alertsEnabled: Boolean = true,
     val alertMinConfidence: Int = 60,
+    val sessionOnly: Boolean = true,
 )
 
 class SettingsStore(context: Context) {
@@ -76,6 +77,7 @@ class SettingsStore(context: Context) {
         twelveDataKey = prefs.getString("twelveDataKey", "") ?: "",
         alertsEnabled = prefs.getBoolean("alertsEnabled", true),
         alertMinConfidence = prefs.getInt("alertMinConfidence", 60),
+        sessionOnly = prefs.getBoolean("sessionOnly", true),
     )
 
     fun save(s: Settings) {
@@ -88,6 +90,7 @@ class SettingsStore(context: Context) {
             .putString("twelveDataKey", s.twelveDataKey)
             .putBoolean("alertsEnabled", s.alertsEnabled)
             .putInt("alertMinConfidence", s.alertMinConfidence)
+            .putBoolean("sessionOnly", s.sessionOnly)
             .apply()
     }
 }

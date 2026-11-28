@@ -19,6 +19,16 @@ When a **new** BUY or SELL appears, you get a notification with entry, SL, TP1 a
 - On Android 13+ the app asks for notification permission on first launch.
 - If alerts arrive late, set the app's battery usage to **Unrestricted** in Android settings. Battery savers can delay background checks.
 
+## Trading hours filter
+
+**Settings → Trading hours → Only trade London & New York hours** is on by default. Gold is most liquid from the London open to the New York close. Outside that window moves are thin and breakouts often fail.
+
+- **Session hours:** 08:00–17:00 London time and 08:00–17:00 New York time, Monday to Friday. Each city's own clock is used, so daylight saving is handled automatically. In UTC that's about 08:00–22:00 in winter and 07:00–21:00 in summer.
+- **When the filter is on:** outside those hours the signal says **WAIT** (it still tells you if a setup formed) and no alerts are sent.
+- **When the filter is off:** off-hours signals are still allowed, with 15% lower confidence.
+- **Status chip:** the Signal screen shows which session is open, or how long until the next one opens.
+- **Backtest comparison:** the backtest runs with and without the filter on the same data, so you can see if it helps.
+
 ## Backtest (signal track record)
 
 On the Signal screen, tap **Run backtest** under "Track record". The app downloads about 2 months of 15-minute candles and replays the **exact same signal rules** candle by candle. At each step it only sees data that existed at that moment, so it can't cheat by looking ahead. Every BUY/SELL is traded the way the app recommends:

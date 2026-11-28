@@ -96,6 +96,7 @@ fun BacktestScreen(state: BacktestState, settings: Settings, modifier: Modifier,
             Panel { Text("No signals fired in this period. The rules sat it out.", color = Muted) }
         } else if (res != null) {
             Results(res, state.source, settings)
+            state.comparison?.let { SessionComparison(res, it) }
         }
 
         Button(
@@ -219,5 +220,33 @@ private fun Tile(label: String, value: String, color: androidx.compose.ui.graphi
     ) {
         Text(label, color = Muted, fontSize = 11.sp)
         Text(value, color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SessionComparison(current: BacktestResult, other: BacktestResult) {
+    val on = if (current.sessionOnly) current else other
+    val off = if (current.sessionOnly) other else current
+    Panel {
+        SectionTitle("Session filter: does it help?")
+        CompareLine("London & New York only", on, current.sessionOnly)
+        CompareLine("All hours", off, !current.sessionOnly)
+        val better = when {
+            on.count == 0 && off.count == 0 -> null
+            on.totalR > off.totalR && on.winRate >= off.winRate -> "The filter improved both win rate and profit in this period."
+            on.totalR > off.totalR -> "The filter made more profit in this period, with fewer trades."
+            on.totalR < off.totalR && on.winRate < off.winRate -> "In this period, trading all hours did better. Re-check every few weeks."
+            else -> "Mixed result. The filter traded less, with a similar outcome."
+        }
+        better?.let { Text(it, color = Muted, fontSize = 12.sp) }
+    }
+}
+
+@Composable
+private fun CompareLine(label: String, b: BacktestResult, active: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label + if (active) "  (current)" else "", modifier = Modifier.weight(1f),
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp)
+        Text("${b.count} trades · ${pct(b.winRate)} · ${r(b.totalR)}", color = pnlColor(b.totalR), fontSize = 13.sp)
     }
 }

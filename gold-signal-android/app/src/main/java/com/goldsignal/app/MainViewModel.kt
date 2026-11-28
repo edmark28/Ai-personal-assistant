@@ -37,6 +37,8 @@ data class SignalState(
 data class BacktestState(
     val loading: Boolean = false,
     val result: BacktestResult? = null,
+    /** Same period with the session filter flipped, for comparison. */
+    val comparison: BacktestResult? = null,
     val source: String = "",
     val error: String? = null,
 )
@@ -60,14 +62,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _backtest = MutableStateFlow(BacktestState())
     val backtest: StateFlow<BacktestState> = _backtest.asStateFlow()
 
+    private var history: com.goldsignal.app.data.MarketSnapshot? = null
+
+    private suspend fun replay(snap: com.goldsignal.app.data.MarketSnapshot): BacktestState {
+        val on = _settings.value.sessionOnly
+        val (result, comparison) = withContext(Dispatchers.Default) {
+            Backtest.run(snap.m15, snap.h1, sessionOnly = on) to Backtest.run(snap.m15, snap.h1, sessionOnly = !on)
+        }
+        return BacktestState(false, result, comparison, snap.source, null)
+    }
+
     fun runBacktest() {
         if (_backtest.value.loading) return
         viewModelScope.launch {
             _backtest.update { it.copy(loading = true, error = null) }
             try {
                 val snap = market.loadHistory(_settings.value.twelveDataKey)
-                val result = withContext(Dispatchers.Default) { Backtest.run(snap.m15, snap.h1) }
-                _backtest.value = BacktestState(false, result, snap.source, null)
+                history = snap
+                _backtest.value = replay(snap)
             } catch (e: Exception) {
                 _backtest.update { it.copy(loading = false, error = e.message ?: "Couldn't load price history.") }
             }
@@ -91,7 +103,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _signal.update { it.copy(loading = true, error = null) }
             try {
                 val snap = market.load(_settings.value.twelveDataKey)
-                val sig = SignalEngine.analyze(snap.m15, snap.h1, System.currentTimeMillis())
+                val sig = SignalEngine.analyze(snap.m15, snap.h1, System.currentTimeMillis(), _settings.value.sessionOnly)
                 _signal.value = SignalState(false, sig, snap.source, System.currentTimeMillis(), null, snap.m15, snap.h1)
                 SignalAlerts.process(getApplication(), sig)
             } catch (e: Exception) {
@@ -114,9 +126,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveSettings(s: Settings) {
         val keyChanged = s.twelveDataKey != _settings.value.twelveDataKey
+        val sessionChanged = s.sessionOnly != _settings.value.sessionOnly
         _settings.value = s
         settingsStore.save(s)
         SignalAlerts.schedule(getApplication(), s.alertsEnabled)
-        if (keyChanged) refresh()
+        if (keyChanged || sessionChanged) { refreshJob?.cancel(); refresh() }
+        // Re-score the cached backtest so it matches the new filter setting (no re-download).
+        val snap = history
+        if (sessionChanged && snap != null && !keyChanged) {
+            viewModelScope.launch { _backtest.value = replay(snap) }
+        } else if (keyChanged) {
+            history = null
+            _backtest.value = BacktestState()
+        }
     }
 }

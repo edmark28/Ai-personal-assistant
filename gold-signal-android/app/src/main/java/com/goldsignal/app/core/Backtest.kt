@@ -22,6 +22,7 @@ data class BacktestResult(
     val from: Long,
     val to: Long,
     val spread: Double,
+    val sessionOnly: Boolean = false,
 ) {
     val count get() = trades.size
     val wins get() = trades.count { it.r > 0 }
@@ -87,6 +88,7 @@ object Backtest {
         maxBars: Int = 48,
         m15Window: Int = 300,
         h1Window: Int = 400,
+        sessionOnly: Boolean = false,
     ): BacktestResult {
         val trades = mutableListOf<BacktestTrade>()
         var h1End = 0 // exclusive: h1[0 until h1End] are completed as of the current 15M close
@@ -100,6 +102,7 @@ object Backtest {
                 m15.subList((i + 1 - m15Window).coerceAtLeast(0), i + 1),
                 h1.subList((h1End - h1Window).coerceAtLeast(0), h1End),
                 closeTime,
+                sessionOnly,
             )
             if (signal.action == Action.WAIT) { i++; continue }
 
@@ -107,7 +110,7 @@ object Backtest {
             trades += t.first
             i = t.second + 1
         }
-        return BacktestResult(trades, m15.firstOrNull()?.time ?: 0, m15.lastOrNull()?.time ?: 0, spread)
+        return BacktestResult(trades, m15.firstOrNull()?.time ?: 0, m15.lastOrNull()?.time ?: 0, spread, sessionOnly)
     }
 
     /** Plays one trade forward from candle [entryIndex]. Returns the trade and the index it closed on. */

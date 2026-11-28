@@ -39,6 +39,7 @@ import com.goldsignal.app.SignalState
 import com.goldsignal.app.core.Action
 import com.goldsignal.app.core.Signal
 import com.goldsignal.app.core.SignalEngine
+import com.goldsignal.app.core.Sessions
 import com.goldsignal.app.core.Stats
 import com.goldsignal.app.core.Trade
 import com.goldsignal.app.data.Settings
@@ -83,6 +84,8 @@ fun SignalScreen(
             if (state.loading) CircularProgressIndicator(Modifier.size(24.dp), color = Gold, strokeWidth = 2.dp)
             else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Refresh", tint = Gold) }
         }
+
+        SessionStatus(settings.sessionOnly)
 
         // Today's P/L strip + discipline guard
         Panel {
@@ -244,3 +247,29 @@ private fun dist(level: Double, from: Double): String {
 }
 
 fun trim(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
+
+@Composable
+private fun SessionStatus(filterOn: Boolean) {
+    val now = System.currentTimeMillis()
+    val open = Sessions.active(now)
+    val text: String
+    val color: Color
+    if (open.isNotEmpty()) {
+        text = open.joinToString(" + ") + " session open"
+        color = Green
+    } else {
+        val mins = ((Sessions.nextOpen(now) - now) / 60_000).toInt()
+        val wait = if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
+        text = "Outside London/New York hours · opens in $wait" + if (filterOn) " · signals paused" else ""
+        color = if (filterOn) Amber else Muted
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = TextMain, fontSize = 12.sp)
+    }
+}
