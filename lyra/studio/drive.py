@@ -3,6 +3,7 @@
 One-time setup: enable the Google Drive API on the same Cloud project as Calendar and run
 `python scripts/drive_auth.py`.
 """
+import logging
 from datetime import datetime
 from pathlib import Path
 
@@ -21,6 +22,24 @@ REDO_NAME = "redo.txt"
 ROOT_NAME, INBOX_NAME, READY_NAME = "Lyra Studio", "Inbox", "Ready"
 IDS_KEY = "studio_drive_ids"
 _FIELDS = "files(id,name,mimeType,modifiedTime),nextPageToken"
+RELINK = "On your PC run: python scripts/drive_auth.py"
+
+log = logging.getLogger("lyra.studio")
+
+
+class DriveAuthError(RuntimeError):
+    """Drive access is gone (expired/revoked token, no refresh token, 401); only re-linking on the PC fixes it."""
+
+
+def _status(e: Exception) -> int | None:
+    return getattr(getattr(e, "resp", None), "status", None)
+
+
+def _auth_error(e: Exception) -> DriveAuthError | None:
+    """A DriveAuthError for exceptions that mean the token no longer works, else None."""
+    if type(e).__name__ == "RefreshError" or _status(e) == 401 or "invalid_grant" in str(e):
+        return DriveAuthError(f"Google Drive access was lost ({type(e).__name__}: {e}). {RELINK}")
+    return None
 
 
 def configured() -> bool:
@@ -43,9 +62,17 @@ def _service():
 
     if not configured():
         raise RuntimeError("Google Drive isn't linked yet. Run scripts/drive_auth.py.")
-    creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-    if not creds.valid and creds.refresh_token:
-        creds.refresh(Request())
+    try:
+        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+    except ValueError as e:  # e.g. the saved token has no refresh_token
+        raise DriveAuthError(f"The saved Google Drive token is unusable ({e}). {RELINK}") from e
+    if not creds.valid:
+        if not creds.refresh_token:
+            raise DriveAuthError(f"The saved Google Drive token has expired and cannot be refreshed. {RELINK}")
+        try:
+            creds.refresh(Request())
+        except Exception as e:
+            raise (_auth_error(e) or e) from e
         TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
@@ -64,6 +91,13 @@ def _quote(name: str) -> str:
     return name.replace("\\", "\\\\").replace("'", "\\'")
 
 
+class _Chunk:
+    """Adapts a downloader's next_chunk() to the execute() interface so _exec can guard it."""
+
+    def __init__(self, dl):
+        self.execute = dl.next_chunk
+
+
 class Drive:
     def __init__(self, service=None, downloader=None):
         self._svc = service
@@ -75,10 +109,20 @@ class Drive:
             self._svc = _service()
         return self._svc
 
+    def _exec(self, request):
+        """request.execute(), turning token failures (which can surface on any call) into DriveAuthError."""
+        try:
+            return request.execute()
+        except Exception as e:
+            auth = _auth_error(e)
+            if auth:
+                raise auth from e
+            raise
+
     def _list(self, q: str) -> list[dict]:
         out, token = [], None
         while True:
-            resp = self.svc.files().list(q=q, fields=_FIELDS, pageToken=token).execute()
+            resp = self._exec(self.svc.files().list(q=q, fields=_FIELDS, pageToken=token))
             out += resp.get("files", [])
             token = resp.get("nextPageToken")
             if not token:
@@ -94,7 +138,7 @@ class Drive:
         if found:
             return found
         body = {"name": name, "mimeType": FOLDER_MIME, "parents": [parent]}
-        return self.svc.files().create(body=body, fields="id").execute()["id"]
+        return self._exec(self.svc.files().create(body=body, fields="id"))["id"]
 
     def ensure_layout(self) -> dict[str, str]:
         cached = store.load(IDS_KEY, {})
@@ -105,12 +149,23 @@ class Drive:
         store.save(IDS_KEY, ids)
         return ids
 
+    def _in_layout(self, key: str, fn):
+        """fn(cached folder id); on a 404 (folder deleted or recreated) forget the cache and rebuild it once."""
+        try:
+            return fn(self.ensure_layout()[key])
+        except Exception as e:
+            if _status(e) != 404:
+                raise
+            log.warning("studio: cached Drive folder ids are stale; looking them up again")
+            store.save(IDS_KEY, {})
+            return fn(self.ensure_layout()[key])
+
     def list_files(self, folder_id: str) -> list[dict]:
         return self._list(f"'{folder_id}' in parents and trashed = false")
 
     def product_folders(self) -> list[dict]:
         out = []
-        for f in self.list_files(self.ensure_layout()["inbox"]):
+        for f in self._in_layout("inbox", self.list_files):
             if f["mimeType"] != FOLDER_MIME:
                 continue
             times = [_ts(c["modifiedTime"]) for c in self.list_files(f["id"])]
@@ -125,15 +180,15 @@ class Drive:
             dl = self._downloader(fh, request)
             done = False
             while not done:
-                _, done = dl.next_chunk()
+                _, done = self._exec(_Chunk(dl))
         return dest
 
     def read_text(self, f: dict) -> str:
         """Text of a .txt file, or of a Google Doc exported as plain text."""
         if f["mimeType"] == GDOC_MIME:
-            raw = self.svc.files().export_media(fileId=f["id"], mimeType="text/plain").execute()
+            raw = self._exec(self.svc.files().export_media(fileId=f["id"], mimeType="text/plain"))
         else:
-            raw = self.svc.files().get_media(fileId=f["id"]).execute()
+            raw = self._exec(self.svc.files().get_media(fileId=f["id"]))
         return (raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else str(raw)).strip()
 
     def read_notes(self, folder_id: str) -> str:
@@ -149,7 +204,7 @@ class Drive:
         return "\n\n".join(parts)
 
     def ready_folder(self, product: str) -> str:
-        return self._folder(self.ensure_layout()["ready"], product)
+        return self._in_layout("ready", lambda ready: self._folder(ready, product))
 
     def upload(self, path: Path, folder_id: str, mime: str, name: str | None = None) -> str:
         from googleapiclient.http import MediaFileUpload
@@ -157,7 +212,7 @@ class Drive:
         path = Path(path)
         media = MediaFileUpload(str(path), mimetype=mime, resumable=True)
         body = {"name": name or path.name, "parents": [folder_id]}
-        return self.svc.files().create(body=body, media_body=media, fields="id").execute()["id"]
+        return self._exec(self.svc.files().create(body=body, media_body=media, fields="id"))["id"]
 
     def delete(self, file_id: str) -> None:
-        self.svc.files().delete(fileId=file_id).execute()
+        self._exec(self.svc.files().delete(fileId=file_id))

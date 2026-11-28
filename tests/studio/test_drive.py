@@ -100,3 +100,69 @@ def test_upload_name_override(tmp_data, tmp_path):
     src.write_bytes(b"v")
     fid = d.upload(src, f, "video/mp4", name="Raw: Name - 1.mp4")
     assert svc.items[fid]["name"] == "Raw: Name - 1.mp4"
+
+
+# --- Auth failures and stale cached ids (final review I2) -----------------------------------------
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+from google.auth.exceptions import RefreshError  # noqa: E402
+
+from tests.studio.fakes import FakeHttpError  # noqa: E402
+
+
+def _token(tmp_path, monkeypatch, **fields):
+    path = tmp_path / "google_drive_token.json"
+    path.write_text(json.dumps({"token": "t", "client_id": "c", "client_secret": "s",
+                                "expiry": "2020-01-01T00:00:00Z", **fields}))
+    monkeypatch.setattr(drive_mod, "TOKEN_FILE", path)
+
+
+def test_token_without_refresh_token_is_auth_error(tmp_data, tmp_path, monkeypatch):
+    _token(tmp_path, monkeypatch)
+    with pytest.raises(drive_mod.DriveAuthError) as e:
+        drive_mod._service()
+    assert "drive_auth.py" in str(e.value)
+
+
+def test_refresh_failure_is_auth_error(tmp_data, tmp_path, monkeypatch):
+    from google.oauth2.credentials import Credentials
+
+    _token(tmp_path, monkeypatch, refresh_token="r")
+
+    def refresh(self, request):
+        raise RefreshError("invalid_grant: Token has been expired or revoked.")
+
+    monkeypatch.setattr(Credentials, "refresh", refresh)
+    with pytest.raises(drive_mod.DriveAuthError):
+        drive_mod._service()
+
+
+@pytest.mark.parametrize("err", [FakeHttpError(401), RefreshError("invalid_grant")])
+def test_api_auth_failures_become_auth_error(tmp_data, err):
+    svc, d = make()
+    d.ensure_layout()
+    svc.fail_with = err
+    with pytest.raises(drive_mod.DriveAuthError):
+        d.product_folders()
+
+
+def test_other_http_errors_pass_through(tmp_data):
+    svc, d = make()
+    d.ensure_layout()
+    svc.fail_with = FakeHttpError(500)
+    with pytest.raises(FakeHttpError):
+        d.product_folders()
+
+
+def test_stale_cached_ids_are_cleared_and_layout_rebuilt(tmp_data):
+    svc, d = make()
+    root = svc.add("Lyra Studio", ["root"], FOLDER)
+    inbox = svc.add("Inbox", [root], FOLDER)
+    ready = svc.add("Ready", [root], FOLDER)
+    svc.add("Mug", [inbox], FOLDER)
+    store.save("studio_drive_ids", {"root": "gone1", "inbox": "gone2", "ready": "gone3"})
+    assert [f["name"] for f in d.product_folders()] == ["Mug"]
+    assert store.load("studio_drive_ids", {}) == {"root": root, "inbox": inbox, "ready": ready}
+    store.save("studio_drive_ids", {"root": "gone1", "inbox": "gone2", "ready": "gone3"})
+    assert svc.items[d.ready_folder("Mug")]["parents"] == [ready]

@@ -119,6 +119,12 @@ cuts, on-screen text, no speech), writes a caption for each, and texts you when 
 1. Install the video tool: open a terminal and run `winget install Gyan.FFmpeg`, then close and reopen the terminal.
 2. In the same [Google Cloud](https://console.cloud.google.com) project you used for Calendar, enable the **Google Drive API**.
 3. Run `python scripts/drive_auth.py` and approve access in the browser. It creates the `Lyra Studio` folders in your Drive.
+   **Keep the link from expiring:** while your OAuth consent screen is in *Testing* mode, Google expires the Drive
+   link after 7 days. In Google Cloud go to *OAuth consent screen* (or *Google Auth Platform → Audience*) and click
+   **Publish app** so it shows *In production*. An unverified app just for you is fine: when you link, click
+   *Advanced → Go to (app name)*. Then run `python scripts/drive_auth.py` once more.
+   If the link ever breaks, Lyra texts you "Lyra Studio lost access to Google Drive" (once a day); run
+   `python scripts/drive_auth.py` again on the PC to fix it.
 4. Run `python scripts/check_setup.py` to confirm everything says `[ OK ]`.
 
 After that, you only need your phone.

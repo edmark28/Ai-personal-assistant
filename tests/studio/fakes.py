@@ -6,9 +6,18 @@ Only the query forms the studio code emits are parsed:
 """
 import itertools
 import re
+from types import SimpleNamespace
 
 FOLDER = "application/vnd.google-apps.folder"
 GDOC = "application/vnd.google-apps.document"
+
+
+class FakeHttpError(Exception):
+    """Looks like googleapiclient.errors.HttpError to the studio code: has .resp.status."""
+
+    def __init__(self, status: int):
+        super().__init__(f"HTTP {status}")
+        self.resp = SimpleNamespace(status=status)
 
 
 class _Req:
@@ -38,6 +47,10 @@ class _Files:
         def run():
             s = self._s
             parent = re.search(r"'([^']+)' in parents", q).group(1)
+            if s.fail_with:
+                raise s.fail_with
+            if parent != "root" and parent not in s.items:
+                raise FakeHttpError(404)  # what Drive does for a deleted parent id
             mime = re.search(r"mimeType = '([^']+)'", q)
             name = re.search(r"name = '((?:[^'\\]|\\.)*)'", q)
             rows = [f for f in s.items.values()
@@ -56,6 +69,8 @@ class _Files:
     def create(self, body=None, media_body=None, fields=None, **_):
         def run():
             s = self._s
+            if any(p != "root" and p not in s.items for p in body.get("parents", [])):
+                raise FakeHttpError(404)
             fid = f"id{next(s._ids)}"
             content = b""
             if media_body is not None:
@@ -90,6 +105,7 @@ class FakeService:
         self.items: dict[str, dict] = {}
         self.created: list[str] = []
         self.page_size = page_size
+        self.fail_with: Exception | None = None  # raised by every list() call when set
         self._ids = itertools.count(1)
         self._clock = itertools.count(1)
 

@@ -279,3 +279,49 @@ def test_redo_note_read_from_google_doc(env):
                 modified="2026-01-01T02:00:00Z")
     watcher.run_once(env.drive, now=_ts("2026-01-01T03:00:00Z"))
     assert env.plan_calls[1]["redo_note"] == "doc feedback"
+
+
+# --- Drive auth loss reaches the owner once a day (final review I2) ------------------------------
+AUTH_MSG = "Lyra Studio lost access to Google Drive. On your PC run: python scripts/drive_auth.py"
+
+
+def test_auth_failure_alerts_and_texts_once_per_day(env, monkeypatch):
+    def lost():
+        raise drive_mod.DriveAuthError("token expired")
+
+    monkeypatch.setattr(env.drive, "product_folders", lost)
+    day1 = _ts("2026-01-05T10:00:00Z")
+    for t in (day1, day1 + 600, day1 + 3600):
+        out = watcher.run_once(env.drive, now=t)
+        assert out["processed"] == [] and out["failed"] == []
+    assert env.texts.count(AUTH_MSG) == 1
+    assert env.alerts.count((AUTH_MSG, "warn")) == 1
+    watcher.run_once(env.drive, now=day1 + 86400)
+    assert env.texts.count(AUTH_MSG) == 2
+
+
+def test_auth_failure_mid_product_does_not_mark_it_failed(env, monkeypatch):
+    fid = env.product()
+
+    def lost(file_id, dest):
+        raise drive_mod.DriveAuthError("token expired")
+
+    monkeypatch.setattr(env.drive, "download", lost)
+    out = watcher.run_once(env.drive, now=SETTLED)
+    assert out["failed"] == [] and fid not in store.load("studio_state", {})
+    assert env.texts == [AUTH_MSG]
+    assert not any("couldn't finish" in t for t in env.texts)
+
+
+# --- A hung ffmpeg goes through the normal retry path (final review I3) --------------------------
+def test_ffmpeg_timeout_retries_product(env, monkeypatch):
+    from lyra.studio.proc import ProcTimeout
+
+    def hang(path):
+        raise ProcTimeout("ffprobe timed out after 60 s")
+
+    monkeypatch.setattr(analyze, "probe", hang)
+    fid = env.product()
+    out = watcher.run_once(env.drive, now=SETTLED)
+    assert out["failed"] == ["Widget"]
+    assert store.load("studio_state", {})[fid]["status"] == "retry"

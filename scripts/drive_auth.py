@@ -4,6 +4,8 @@
    enable the "Google Drive API" (APIs & Services -> Library).
 2. Make sure data/google_credentials.json (the OAuth Desktop client) exists.
 3. Run this script and approve Drive access in the browser.
+4. Publish the OAuth consent screen ("In production"): in Testing mode Google expires this link
+   after 7 days. Run this script again whenever Lyra texts that she lost access to Google Drive.
 """
 import sys
 from pathlib import Path

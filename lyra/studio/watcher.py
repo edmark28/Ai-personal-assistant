@@ -18,6 +18,8 @@ log = logging.getLogger("lyra.studio")
 
 STATE_KEY = "studio_state"
 TIPS_KEY = "studio_tips_sent"
+AUTH_ALERT_KEY = "studio_auth_alert_day"
+AUTH_LOST = f"Lyra Studio lost access to Google Drive. {drive_mod.RELINK}"
 MAX_ATTEMPTS = 2
 
 FIRST_RUN_TIPS = (
@@ -100,6 +102,16 @@ def _reason(e: Exception) -> str:
     return "something went wrong while editing"
 
 
+def _notify_auth_lost(now: float) -> None:
+    """Alert + SMS at most once a calendar day: the owner must re-link Drive on the PC."""
+    day = time.strftime("%Y-%m-%d", time.localtime(now))
+    if store.load(AUTH_ALERT_KEY, "") == day:
+        return
+    store.save(AUTH_ALERT_KEY, day)
+    deliver._alert(AUTH_LOST, "warn")
+    deliver._sms(AUTH_LOST)
+
+
 def run_once(drive=None, now: float | None = None) -> dict:
     summary = {"processed": [], "failed": [], "skipped": []}
     if drive is None:
@@ -107,8 +119,18 @@ def run_once(drive=None, now: float | None = None) -> dict:
             return summary
         drive = drive_mod.Drive()
     now = time.time() if now is None else now
-    state = store.load(STATE_KEY, {})
+    try:
+        _run_folders(drive, now, summary)
+    except drive_mod.DriveAuthError:
+        log.exception("studio: Google Drive access lost")
+        _notify_auth_lost(now)
+        return summary
+    deliver.cleanup(config.STUDIO_DIR / "work")
+    return summary
 
+
+def _run_folders(drive, now: float, summary: dict) -> None:
+    state = store.load(STATE_KEY, {})
     for folder in drive.product_folders():
         fid, name = folder["id"], folder["name"]
         if folder["newest_modified"] > now - config.STUDIO_SETTLE_MIN * 60:
@@ -128,6 +150,8 @@ def run_once(drive=None, now: float | None = None) -> dict:
             state[fid] = {"status": "done", "processed_at": now, "attempts": 0}
             summary["processed"].append(name)
             _after_publish(drive, name, len(videos), redo)
+        except drive_mod.DriveAuthError:
+            raise  # not this product's fault: leave its state alone and tell the owner to re-link
         except Exception as e:
             log.exception("studio: processing %s failed", name)
             attempts += 1
@@ -136,6 +160,3 @@ def run_once(drive=None, now: float | None = None) -> dict:
             summary["failed"].append(name)
             deliver.notify_failed(name, _reason(e), final)
         store.save(STATE_KEY, state)
-
-    deliver.cleanup(config.STUDIO_DIR / "work")
-    return summary
