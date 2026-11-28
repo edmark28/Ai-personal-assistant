@@ -108,5 +108,35 @@ if running:
     print(f"{WARN} Lyra is running right now. She only reads .env when she starts, so after\n"
           "         changing it: run scripts\\stop_lyra.bat, then start her again.")
 
+# --- 6. Lyra Studio (TikTok video editor) ---------------------------------
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+print("\n  Lyra Studio (video editor)")
+for tool, exe in (("ffmpeg", config.FFMPEG), ("ffprobe", config.FFPROBE)):
+    if shutil.which(exe):
+        print(f"{OK} {tool} found")
+    else:
+        fail(f"{tool} isn't installed (or not on PATH).",
+             "Run:  winget install Gyan.FFmpeg   then open a new terminal. (Or set FFMPEG/FFPROBE in .env.)")
+if shutil.which(config.FFMPEG):
+    try:
+        filters = subprocess.run([config.FFMPEG, "-hide_banner", "-filters"], capture_output=True,
+                                 text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        filters = ""
+    if "vidstabdetect" not in filters:
+        print(f"{WARN} This ffmpeg has no 'vidstabdetect' filter, so stabilization will be skipped.")
+font = ROOT / "assets" / "fonts" / "Montserrat-Bold.ttf"
+if font.exists():
+    print(f"{OK} Studio font found")
+else:
+    fail(f"Studio font missing: {font}", "Re-download Lyra so assets/fonts/Montserrat-Bold.ttf is included.")
+if (ROOT / "data" / "google_drive_token.json").exists():
+    print(f"{OK} Google Drive is linked")
+else:
+    print(f"{WARN} Google Drive isn't linked, so Lyra Studio is off.\n"
+          "         -> run   python scripts/drive_auth.py")
+
 print("\n  " + ("All good! Restart Lyra and say hi." if not problems
                else f"{problems} problem(s) found. Fix the [FAIL] items above, then run this again.") + "\n")

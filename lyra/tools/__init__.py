@@ -3,6 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from ..studio import status as studio
 from . import finance, gcal, location, mail, memory, music, news, pc, phone, social, tasks, weather
 
 
@@ -62,6 +63,11 @@ TOOLS: list[Tool] = [
          finance.add_transaction, ("description", "amount")),
     Tool("pc_status", "Live status of the user's PC: CPU, RAM, disk, battery, temperatures, GPU, network.",
          {"include_processes": B}, lambda include_processes=False: pc.status(include_processes)),
+    Tool("studio_status", "Which product videos are ready, waiting or failed in Lyra Studio.",
+         {}, studio.summary),
+    Tool("studio_redo", "Re-edit a product's videos, optionally with feedback like 'make it shorter'.",
+         {"product": S, "note": {**S, "description": "optional feedback, e.g. 'make it shorter'"}},
+         studio.request_redo, ("product",)),
     Tool("tiktok_stats", "The user's TikTok profile stats and recent videos' views, likes, comments, shares.",
          {}, social.tiktok_overview),
     Tool("calendar_events", "Events on the user's Google Calendar. Use for 'what's my schedule', "

@@ -6,3 +6,5 @@ venv/
 data/*
 !data/.gitkeep
 !data/transactions.sample.csv
+data/studio/
+.superpowers/

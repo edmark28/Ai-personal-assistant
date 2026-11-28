@@ -27,6 +27,7 @@ daily briefing, and she **phones you** when something important comes up.
 | 📅 Google Calendar | "What's my day look like?", "Am I free Thursday at 3?", "Book lunch with Anna tomorrow at 12:30", "Move my dentist to 5pm". The Schedule panel shows a live timeline, and she gives you a spoken heads-up 10 minutes before each event. |
 | 🎵 Spotify | "Play Midnight City", "Play my Chill playlist", "Pause", "Skip", "Volume 40", "Queue some Taylor Swift", "Like this song". The HUD has a Now Playing bar with controls, and the music **automatically gets quieter while Lyra talks or while you hold push-to-talk**. |
 | 📱 TikTok | Followers (with daily change), likes, and views/likes/comments/shares on recent videos. |
+| 🎬 Lyra Studio | Film a product on your phone, drop the clips in Google Drive, and Lyra edits 3 cinematic TikTok Shop videos with on-screen text and captions, then texts you when they're ready. See [Lyra Studio](#lyra-studio-tiktok-shop-video-editor). |
 | 📋 Daily briefing | Generated every morning at `DAILY_REPORT_TIME`. Shown in the HUD, readable aloud, and optionally delivered by phone call. |
 | 📞 Calls you | Every 10 min she checks for important email (Claude triage plus your VIP senders/keywords), PC trouble and budget overruns. Truly important items get a **phone call** through Twilio. Quiet hours and a cooldown prevent spam. |
 
@@ -108,6 +109,61 @@ and `MONTHLY_BUDGET`.
 **A different voice:** try `EDGE_VOICE=en-US-JennyNeural`, `en-GB-SoniaNeural`, `en-AU-NatashaNeural` or
 `en-PH-RosaNeural`. For the most lifelike option, set `TTS_ENGINE=elevenlabs` and add an ElevenLabs key.
 
+## Lyra Studio (TikTok Shop video editor)
+
+You film a product on your phone and upload the clips. Lyra edits **3 different short videos** for it (cinematic
+cuts, on-screen text, no speech), writes a caption for each, and texts you when they're ready. All you do is post.
+
+### One-time setup (on your PC, about 10 minutes)
+
+1. Install the video tool: open a terminal and run `winget install Gyan.FFmpeg`, then close and reopen the terminal.
+2. In the same [Google Cloud](https://console.cloud.google.com) project you used for Calendar, enable the **Google Drive API**.
+3. Run `python scripts/drive_auth.py` and approve access in the browser. It creates the `Lyra Studio` folders in your Drive.
+4. Run `python scripts/check_setup.py` to confirm everything says `[ OK ]`.
+
+After that, you only need your phone.
+
+### Your day-to-day (phone only)
+
+1. **Film** the product (tips below).
+2. **Upload** the clips to `Lyra Studio/Inbox/<Product name>/` in the Google Drive app, together with a notes file.
+3. **Wait** about 15 minutes. Lyra texts you when the videos are ready.
+4. **Save** the videos from `Lyra Studio/Ready/<Product name>/` to your phone. Each folder also has the captions.
+5. **Post** in TikTok: pick a trending sound, add the yellow basket (your TikTok Shop product), and paste the caption.
+
+### Writing the notes file
+
+A plain text file (or Google Doc) in the product's folder. Include:
+- what the product is,
+- 2 to 4 features,
+- the price or any promo,
+- why it's legit (why you'd recommend it).
+
+Copying the bullets from your TikTok Shop listing is fine. Without notes, Lyra only writes about what she can
+actually see in the clips, so the on-screen text will be more general.
+
+### Filming tips
+
+- Film at **60 fps** if your phone allows it (it unlocks slow motion).
+- Soft light and a plain background.
+- Hold each shot steady for **3 to 5 seconds**.
+- Get three kinds of shots: a **close-up**, the product **in use**, and an **unboxing**.
+
+### Not happy with a video? Ask for a redo
+
+Say **"Lyra, redo the air fryer, make it shorter"**, or drop a file called `redo.txt` into the product's Inbox
+folder with your feedback (e.g. "more focus on the price"). Lyra re-edits it and puts the new videos in Ready.
+
+### Settings (optional, in `.env`)
+
+| Key | What it does | Default |
+|---|---|---|
+| `STUDIO_VARIANTS` | How many videos per product | `3` |
+| `STUDIO_LANGUAGE` | Language of the on-screen text and captions | `English` |
+| `STUDIO_POLL_MIN` | Minutes between checks of your Drive Inbox | `10` |
+| `STUDIO_SETTLE_MIN` | Minutes a folder must stay unchanged before Lyra starts (so she doesn't edit mid-upload) | `10` |
+| `FFMPEG` / `FFPROBE` | Paths to the tools, only if they're not on your PATH | `ffmpeg` / `ffprobe` |
+
 ## Something not working?
 
 Double-click **`scripts\check_setup.bat`** (or run `python scripts/check_setup.py`). It checks your `.env`, tests your
@@ -135,6 +191,7 @@ lyra/brain.py           Claude persona + tool loop, daily report, email triage
 lyra/scheduler.py       daily briefing + important-matters watcher (calls you)
 lyra/server.py          FastAPI backend for the HUD
 lyra/voice.py           text-to-speech (Edge neural / ElevenLabs / browser)
+lyra/studio/            Lyra Studio: Drive inbox watcher, auto-editor, captions
 lyra/tools/             mail, calendar (gcal), music (Spotify), weather, location, news, tasks, finance, pc, social, phone, memory
 web/                    the HUD (index.html, hud.css, hud.js)
 data/                   your local data (gitignored)
