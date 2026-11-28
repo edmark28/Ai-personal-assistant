@@ -92,3 +92,13 @@ CALL_COOLDOWN_MIN = int(env("CALL_COOLDOWN_MIN", "60"))
 DAILY_REPORT_TIME = env("DAILY_REPORT_TIME", "07:30")
 WATCH_INTERVAL_MIN = int(env("WATCH_INTERVAL_MIN", "10"))
 CALL_FOR_DAILY_REPORT = env("CALL_FOR_DAILY_REPORT", "false").lower() == "true"
+
+# --- Lyra Studio (auto-edits TikTok product videos) -------------------------
+STUDIO_VARIANTS = int(env("STUDIO_VARIANTS", "3"))
+STUDIO_LANGUAGE = env("STUDIO_LANGUAGE", "English")
+STUDIO_POLL_MIN = int(env("STUDIO_POLL_MIN", "10"))
+STUDIO_SETTLE_MIN = int(env("STUDIO_SETTLE_MIN", "10"))  # folder is ready once its newest file is this old
+FFMPEG = env("FFMPEG", "ffmpeg")
+FFPROBE = env("FFPROBE", "ffprobe")
+STUDIO_DIR = DATA_DIR / "studio"
+ASSETS_DIR = ROOT / "assets"
