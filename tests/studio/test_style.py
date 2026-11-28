@@ -39,7 +39,7 @@ def _dialogues(ass):
     for l in ass.splitlines():
         if l.startswith("Dialogue:"):
             p = l.split(",", 9)
-            out[p[9].split("}")[-1]] = (p[1], p[2], p[3])
+            out[re.sub(r"^\{[^{}]*\}", "", p[9])] = (p[1], p[2], p[3])
     return out
 
 
@@ -48,6 +48,8 @@ def test_escape_ass_keeps_text_literal():
     assert r"\{x\}" in out
     assert "it's" in out
     assert not re.search(r"(?<!\\)[{}]", out)
+    assert "\u2216" in out and "\\b" not in out
+    assert style.escape_ass("a\\Nb") == "a\u2216Nb"
     assert style.escape_ass("a\nb") == r"a\Nb"
 
 
@@ -115,3 +117,35 @@ def test_filters_run_in_ffmpeg(ffmpeg_available, tmp_path):
         r = subprocess.run([config.FFMPEG, "-v", "error", "-i", str(clip), "-vf", chain,
                             "-f", "null", "-"], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
+
+
+def test_build_ass_hostile_text_is_literal():
+    hostile = "It's 50% off: {wow}, a\\b"
+    v = Variant("a", hostile, [Segment("a.mp4", 0, 3)], "c", [])
+    text = [l for l in style.build_ass(v, [0.0]).splitlines() if l.startswith("Dialogue:")][0]
+    body = text.split(",", 9)[9]
+    assert r"\{wow\}" in body and "\u2216" in body
+    assert not re.search(r"(?<!\\)[{}]", re.sub(r"^\{[^{}]*\}", "", body))
+    assert body.startswith(r"{\fad(200,200)}")
+
+
+def test_ass_text_stays_inside_safe_area(ffmpeg_available, tmp_path):
+    segs = [Segment("a.mp4", 0, 3, text=[TextLine("MMMMMM WWWWWW MMMMM", 0.2, 2.0, "visual")])]
+    v = Variant("a", "WIDE MOUTH WOMEN WOW", segs, "c", [])
+    ass = tmp_path / "t.ass"
+    ass.write_text(style.build_ass(v, [0.0]), encoding="utf-8")
+    fonts = style.FONT_FILE.parent
+    # hook shows 0-1.8s, line 0.2-2.0s: both visible at t=1.0
+    r = subprocess.run(
+        [config.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=black:s=1080x1920:d=2:r=30",
+         "-vf", f"subtitles={ass.name}:fontsdir={fonts}", "-ss", "1.0", "-frames:v", "1",
+         "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+        capture_output=True, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = r.stdout
+    assert len(data) == 1080 * 1920
+    assert max(data) > 128  # text was actually drawn
+    for y in range(1920):
+        row = data[y * 1080:(y + 1) * 1080]
+        assert max(row[930:]) <= 128, f"text in right margin at row {y}"
+        assert max(row[:90]) <= 128, f"text in left margin at row {y}"

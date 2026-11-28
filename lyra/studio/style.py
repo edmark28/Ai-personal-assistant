@@ -66,7 +66,7 @@ def stabilize_apply(trf: Path) -> str:
 
 
 def escape_ass(text: str) -> str:
-    text = text.replace("\\", "\\\\").replace("{", r"\{").replace("}", r"\}")
+    text = text.replace("\\", "\u2216").replace("{", r"\{").replace("}", r"\}")
     return text.replace("\r\n", "\n").replace("\n", r"\N")
 
 
@@ -100,7 +100,7 @@ def build_ass(variant: Variant, segment_starts: list[float]) -> str:
         "ScriptType: v4.00+",
         f"PlayResX: {W}",
         f"PlayResY: {H}",
-        "WrapStyle: 2",
+        "WrapStyle: 0",
         "ScaledBorderAndShadow: yes",
         "",
         "[V4+ Styles]",
