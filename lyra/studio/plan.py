@@ -1,6 +1,7 @@
 """Edit planning: ask Claude for an EditPlan, then repair/validate it (honesty first)."""
 import base64
 import json
+import re
 from pathlib import Path
 
 from .. import config
@@ -8,7 +9,7 @@ from .models import ClipInfo, EditPlan, Variant
 
 MIN_SEGMENT = 0.4
 MIN_LEN, MAX_LEN = 12.0, 25.0
-MAX_WORDS = 7
+MIN_WORDS, MAX_WORDS = 3, 7
 MIN_TEXT_SECONDS = 1.5
 MAX_TRANSITIONS = 2
 EFFECTS = ["none", "push_in", "slow_mo"]
@@ -70,8 +71,11 @@ ON-SCREEN TEXT
 - Each text line is 3-7 words and stays on screen at least 1.5 s; start/end are seconds relative to its segment \
 and must lie inside the segment's output duration.
 - Honesty: every factual line (features, price, materials, performance, claims) must come from the owner's notes. \
-Set its "source" to an exact line or phrase copied from the notes. Lines that only describe what is visible, \
-or the call to action, use source "visual". Never invent reviews, statistics, guarantees, or scarcity. \
+Set its "source" to an exact line or phrase copied from the notes. Every number in a line must also appear in the notes. \
+Lines that only describe what is visible, or the call to action, use source "visual"; a "visual" line must \
+never contain a digit, %, a currency symbol (₱ $ € £ ¥) or a claim word (review, rated, stars, sold, left, only, \
+guarantee, best, #1, waterproof, lasts, proven, certified, original, authentic, legit) - such lines are claims and \
+need a source from the notes. Never invent reviews, statistics, guarantees, or scarcity. \
 If the notes say NO NOTES, use only "visual" lines and make no feature, price or performance claims.
 
 LANGUAGE
@@ -107,6 +111,23 @@ def _norm(s: str) -> str:
     return "".join(s.lower().split())
 
 
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_CLAIM_WORDS = re.compile(
+    r"\b(?:reviews?|rated|rating|stars?|sold|left|only|guarantee|guaranteed|best|waterproof|lasts|"
+    r"proven|certified|original|authentic|legit)\b|#1", re.I)
+_CURRENCY = "₱$€£¥%"
+
+
+def _visual_claim(text: str) -> str | None:
+    """Why a line tagged 'visual' is really a claim, or None if it is purely descriptive."""
+    if _NUMBER.search(text) or any(ch in text for ch in _CURRENCY):
+        return "contains a number, percent or price"
+    if "basket" in text.lower():
+        return None  # call-to-action
+    m = _CLAIM_WORDS.search(text)
+    return f"contains the claim word '{m.group(0)}'" if m else None
+
+
 def validate(plan: EditPlan, clips: dict[str, ClipInfo], notes: str) -> tuple[EditPlan, list[str]]:
     """Repair what can be repaired in place; return (plan, errors that need a re-request)."""
     errors: list[str] = []
@@ -114,6 +135,7 @@ def validate(plan: EditPlan, clips: dict[str, ClipInfo], notes: str) -> tuple[Ed
     if len(plan.variants) != wanted:
         errors.append(f"expected {wanted} variants, got {len(plan.variants)}")
     notes_n = _norm(notes)
+    notes_numbers = set(_NUMBER.findall(notes))
 
     for vi, v in enumerate(plan.variants, 1):
         tag = f"variant {vi}"
@@ -139,13 +161,25 @@ def validate(plan: EditPlan, clips: dict[str, ClipInfo], notes: str) -> tuple[Ed
             errors.append(f"{tag}: duration {v.duration:.1f}s is outside {MIN_LEN:g}-{MAX_LEN:g}s")
         for s in kept:
             for t in s.text:
-                if len(t.text.split()) > MAX_WORDS:
-                    errors.append(f"{tag}: text line '{t.text}' has more than {MAX_WORDS} words")
+                n_words = len(t.text.split())
+                if not MIN_WORDS <= n_words <= MAX_WORDS:
+                    errors.append(f"{tag}: text line '{t.text}' must have {MIN_WORDS}-{MAX_WORDS} words "
+                                  f"(has {n_words}; words)")
                 if t.end - t.start < MIN_TEXT_SECONDS:
                     errors.append(f"{tag}: text line '{t.text}' is on screen less than {MIN_TEXT_SECONDS}s")
-                if t.source != "visual" and (not _norm(t.source) or _norm(t.source) not in notes_n):
+                if t.source.strip().lower() == "visual":
+                    why = _visual_claim(t.text)
+                    if why:
+                        errors.append(f"{tag}: text line '{t.text}' is tagged visual but {why}; "
+                                      "claims must cite the owner's notes")
+                    continue
+                if not _norm(t.source) or _norm(t.source) not in notes_n:
                     errors.append(f"{tag}: text line '{t.text}' cites source '{t.source}' "
                                   "which is not in the owner's notes")
+                missing = [n for n in _NUMBER.findall(t.text) if n not in notes_numbers]
+                if missing:
+                    errors.append(f"{tag}: text line '{t.text}' uses number {', '.join(missing)} "
+                                  "that is not in the owner's notes")
 
     hooks = [_norm(v.hook) for v in plan.variants]
     if len(set(hooks)) != len(hooks):

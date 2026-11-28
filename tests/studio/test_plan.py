@@ -16,7 +16,7 @@ def clip(name="a.mp4", duration=5.0, fps=30.0):
 CLIPS = {"a.mp4": clip("a.mp4", 20.0), "b.mp4": clip("b.mp4", 20.0, 60.0)}
 
 
-def line(text="Looks great", start=0.0, end=2.0, source="visual"):
+def line(text="Looks great in person", start=0.0, end=2.0, source="visual"):
     return TextLine(text, start, end, source)
 
 
@@ -74,28 +74,28 @@ def test_validate_drops_short_segments_extra_transitions_and_outside_text():
     v = p.variants[0]
     assert len(v.segments) == 3
     assert v.transitions == [0, 1]
-    assert [t.text for t in v.segments[0].text] == ["Looks great"]
+    assert [t.text for t in v.segments[0].text] == ["Looks great in person"]
 
 
 def test_validate_rejects_unsourced_claim():
     pl = three()
-    pl.variants[0].segments[0].text = [line("Lasts 10 years", source="Lasts 10 years")]
+    pl.variants[0].segments[0].text = [line("Lasts 10 years always", source="Lasts 10 years always")]
     _, errs = validate(pl, CLIPS, "Sealed box")
-    assert any("Lasts 10 years" in e for e in errs)
+    assert any("Lasts 10 years always" in e for e in errs)
 
 
 def test_validate_accepts_sourced_claim_case_insensitive():
     pl = three()
-    pl.variants[0].segments[0].text = [line("Sealed box", source="sealed BOX")]
+    pl.variants[0].segments[0].text = [line("Sealed box only", source="sealed BOX")]
     _, errs = validate(pl, CLIPS, "Sealed  box, 50 pesos")
     assert errs == []
 
 
 def test_validate_rejects_claim_when_no_notes():
     pl = three()
-    pl.variants[0].segments[0].text = [line("Waterproof", source="Waterproof")]
+    pl.variants[0].segments[0].text = [line("Totally waterproof design", source="Totally waterproof")]
     _, errs = validate(pl, CLIPS, "")
-    assert any("Waterproof" in e for e in errs)
+    assert any("Totally waterproof design" in e for e in errs)
 
 
 def test_validate_rejects_length_out_of_range():
@@ -118,7 +118,7 @@ def test_validate_rejects_duplicate_hooks_and_orders():
 def test_validate_rejects_long_or_brief_text():
     pl = three()
     pl.variants[0].segments[0].text = [line("one two three four five six seven eight"),
-                                       line("Short", 3, 4.0)]
+                                       line("Short but sweet line", 3, 4.0)]
     _, errs = validate(pl, CLIPS, "")
     assert any("words" in e for e in errs)
     assert any("1.5" in e for e in errs)
@@ -151,11 +151,11 @@ def _clips():
 
 def test_make_plan_retries_once_then_succeeds():
     bad = three()
-    bad.variants[0].segments[0].text = [line("Lasts 10 years", source="Lasts 10 years")]
+    bad.variants[0].segments[0].text = [line("Lasts 10 years always", source="Lasts 10 years always")]
     c = FakeClient([json.dumps(bad.to_dict()), json.dumps(three().to_dict())])
     out = make_plan("Thing", "Sealed box", _clips(), {}, client=c)
     assert isinstance(out, EditPlan) and len(c.calls) == 2
-    assert "Lasts 10 years" in json.dumps(c.calls[1]["messages"][-1])
+    assert "Lasts 10 years always" in json.dumps(c.calls[1]["messages"][-1])
     assert c.calls[1]["messages"][-2]["role"] == "assistant"
     assert c.calls[0]["output_config"]["format"]["schema"] == plan_mod.PLAN_SCHEMA
 
@@ -184,3 +184,43 @@ def test_build_messages_marks_no_notes_and_embeds_frames(tmp_path):
     assert any(b["type"] == "text" and "NO NOTES" in b["text"] for b in blocks)
     assert any(b["type"] == "image" and b["source"]["media_type"] == "image/jpeg" for b in blocks)
     assert any(b["type"] == "text" and "a.mp4 @ 1.5s" in b["text"] for b in blocks)
+
+
+def _one_line(text, source="visual", notes=""):
+    pl = three()
+    pl.variants[0].segments[0].text = [line(text, source=source)]
+    return validate(pl, CLIPS, notes)[1]
+
+
+def test_validate_rejects_numeric_claim_tagged_visual():
+    assert _one_line("Rated by 10,000 buyers")
+    assert _one_line("Only 3 left now")
+    assert _one_line("Just ₱199 today")
+
+
+def test_validate_rejects_claim_word_tagged_visual():
+    assert _one_line("Waterproof and durable")
+    assert _one_line("The best one ever")
+    assert _one_line("Is it legit?")
+
+
+def test_validate_allows_basket_cta_visual():
+    assert _one_line("Tap the yellow basket") == []
+    assert _one_line("Tap the basket 3 times")  # digits still rejected
+
+
+def test_validate_rejects_number_not_in_notes():
+    errs = _one_line("Lasts 10 years", source="Sealed box", notes="Sealed box")
+    assert any("10" in e for e in errs)
+
+
+def test_validate_accepts_number_in_notes():
+    assert _one_line("Only 50 pesos", source="50 pesos", notes="Price: 50 pesos") == []
+
+
+def test_validate_rejects_too_few_words():
+    assert any("words" in e for e in _one_line("Nice"))
+
+
+def test_validate_visual_source_case_insensitive():
+    assert _one_line("Looks great in person", source="  Visual ") == []
