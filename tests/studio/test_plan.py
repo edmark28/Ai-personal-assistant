@@ -20,16 +20,16 @@ def line(text="Looks great in person", start=0.0, end=2.0, source="visual"):
     return TextLine(text, start, end, source)
 
 
-def variant(hook="Hook A", segs=None, **kw):
+def variant(hook="Hook A here", segs=None, **kw):
     segs = segs or [Segment("a.mp4", 0, 15, text=[line()])]
     return Variant(kw.get("angle", "angle"), hook, segs, "cap", ["#a", "#b", "#c"], kw.get("transitions", []))
 
 
 def three(**over):
     vs = [
-        variant("Hook A", [Segment("a.mp4", 0, 15, text=[line()])]),
-        variant("Hook B", [Segment("b.mp4", 0, 15, text=[line()])]),
-        variant("Hook C", [Segment("a.mp4", 2, 17, text=[line()])]),
+        variant("Hook A here", [Segment("a.mp4", 0, 15, text=[line()])]),
+        variant("Hook B here", [Segment("b.mp4", 0, 15, text=[line()])]),
+        variant("Hook C here", [Segment("a.mp4", 2, 17, text=[line()])]),
     ]
     return EditPlan("Thing", vs)
 
@@ -86,7 +86,7 @@ def test_validate_rejects_unsourced_claim():
 
 def test_validate_accepts_sourced_claim_case_insensitive():
     pl = three()
-    pl.variants[0].segments[0].text = [line("Sealed box only", source="sealed BOX")]
+    pl.variants[0].segments[0].text = [line("Sealed box, 50 pesos", source="sealed BOX, 50 PESOS")]
     _, errs = validate(pl, CLIPS, "Sealed  box, 50 pesos")
     assert errs == []
 
@@ -108,7 +108,7 @@ def test_validate_rejects_length_out_of_range():
 
 def test_validate_rejects_duplicate_hooks_and_orders():
     pl = three()
-    pl.variants[1].hook = "hook a"
+    pl.variants[1].hook = "hook a HERE"
     pl.variants[2].segments = [Segment("a.mp4", 0, 15)]
     _, errs = validate(pl, CLIPS, "")
     assert any("hook" in e.lower() for e in errs)
@@ -224,7 +224,7 @@ def test_validate_rejects_number_not_in_notes():
 
 
 def test_validate_accepts_number_in_notes():
-    assert _one_line("Only 50 pesos", source="50 pesos", notes="Price: 50 pesos") == []
+    assert _one_line("Just 50 pesos today", source="Price: 50 pesos", notes="Price: 50 pesos") == []
 
 
 def test_validate_rejects_too_few_words():
@@ -233,3 +233,90 @@ def test_validate_rejects_too_few_words():
 
 def test_validate_visual_source_case_insensitive():
     assert _one_line("Looks great in person", source="  Visual ") == []
+
+
+# --- Honesty across every piece of text (final review C1/I1) -------------------------------------
+BOTTLE = "Stainless steel bottle\nKeeps drinks cold\n5 colors"
+
+
+def _errs(hook=None, caption=None, hashtags=None, text=None, notes=BOTTLE):
+    pl = three()
+    v = pl.variants[0]
+    if hook is not None:
+        v.hook = hook
+    if caption is not None:
+        v.caption = caption
+    if hashtags is not None:
+        v.hashtags = hashtags
+    if text is not None:
+        v.segments[0].text = [line(text[0], source=text[1])]
+    return validate(pl, CLIPS, notes)[1]
+
+
+INVENTED_CLAIMS = [  # the final review's probe plans; every one was accepted before the fix
+    dict(hook="Sold 10,000 this week!"),
+    dict(caption="Rated #1, only 3 left, 50% off"),
+    dict(hashtags=["#bestseller", "#bottle", "#tiktokshop"]),
+    dict(text=("Best waterproof bottle, guaranteed", "Stainless steel")),
+    dict(text=("Rated 5 stars by buyers", "steel")),
+    dict(text=("Doctors recommend this bottle daily", "e")),
+    dict(text=("Best deal ever, tap basket", "visual")),
+]
+
+
+@pytest.mark.parametrize("bad", INVENTED_CLAIMS, ids=lambda d: next(iter(d.values())).__str__()[:30])
+def test_validate_rejects_invented_claims_everywhere(bad):
+    assert _errs(**bad)
+
+
+def test_clean_hook_caption_hashtags_pass():
+    assert _errs(hook="Keeps drinks cold all day", caption="Comes in 5 colors, pick yours",
+                 hashtags=["#steelbottle", "#tiktokshop", "#fyp"]) == []
+
+
+def test_hook_claim_allowed_when_in_notes():
+    notes = BOTTLE + "\nSold 10,000 units last year"
+    assert _errs(hook="Sold 10000 this year", notes=notes) == []
+    assert _errs(hook="Sold 20,000 this year", notes=notes)
+
+
+def test_hook_needs_3_to_7_words():
+    assert any("words" in e for e in _errs(hook="Wow"))
+
+
+def test_caption_percent_needs_percent_in_notes():
+    assert _errs(caption="Now 50% off for you", notes="Price: 50 pesos")
+    assert _errs(caption="Now 50% off for you", notes="50% off this week") == []
+
+
+def test_hashtags_reject_claim_words_and_numbers():
+    assert _errs(hashtags=["#1", "#bottle", "#fyp"])
+    assert _errs(hashtags=["#legitcheck", "#bottle", "#fyp"])
+    assert _errs(hashtags=["#2024finds", "#bottle", "#fyp"])
+    assert _errs(hashtags=["#original", "#bottle", "#fyp"], notes="Original brand\nSealed box") == []
+
+
+def test_sourced_line_claim_word_must_be_in_cited_line():
+    assert _errs(text=("Best waterproof bottle, guaranteed", "Stainless steel bottle"))
+    notes = "Waterproof up to 1 meter\nBlue color"
+    assert _errs(text=("Waterproof up to 1 meter", "Waterproof up to 1 meter"), notes=notes) == []
+    assert _errs(text=("Waterproof and blue color", "Blue color"), notes=notes)
+
+
+def test_sourced_line_numbers_must_be_in_cited_line():
+    assert _errs(text=("Rated 5 stars by buyers", "Stainless steel bottle"))
+    assert _errs(text=("Steel bottle in 5 colors", "Stainless steel bottle"))
+    assert _errs(text=("Comes in 5 colors", "5 colors")) == []
+
+
+def test_source_must_be_whole_line_or_long_phrase():
+    assert _errs(text=("Doctors recommend this bottle", "e"))
+    assert _errs(text=("A sturdy steel build", "steel"))
+    assert _errs(text=("A sturdy steel build", "less steel bot"))  # not on word boundaries
+    assert _errs(text=("Keeps your drinks cold", "Keeps drinks cold")) == []
+    assert _errs(text=("A sturdy stainless steel build", "Stainless steel")) == []
+
+
+def test_basket_line_still_checked_for_claim_words():
+    assert _errs(text=("Best deal ever, tap basket", "visual"))
+    assert _errs(text=("Tap the yellow basket now", "visual")) == []

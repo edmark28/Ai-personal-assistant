@@ -60,7 +60,7 @@ def _canned_plan() -> EditPlan:
         seg(C, 0, 4, text=[("Tested myself for 2 weeks", 0.5, 2.5, "Used it for 2 weeks")]),
         seg(A, 0, 6, text=[("Comes in a sealed original box", 1.0, 3.0, "Sealed original box")]),
         seg(B, 0, 5, "push_in", [("Tap the basket below", 1.0, 3.0, "visual")]),
-    ], "Two weeks in and still using it.", ["#airfryer", "#review", "#tiktokshop"], [1])
+    ], "Two weeks in and still using it.", ["#airfryer", "#kitchenfinds", "#tiktokshop"], [1])
     v3 = Variant("unboxing first", "Is this the one", [
         seg(B, 1, 5, text=[("Sealed original box arrived", 0.5, 2.5, "Sealed original box")]),
         seg(A, 2, 6, "slow_mo", [("Fits the whole family", 0.5, 2.5, "visual")]),

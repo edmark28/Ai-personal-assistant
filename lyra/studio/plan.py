@@ -65,18 +65,25 @@ STRUCTURE
 - Include at least one "legit" proof shot: unboxing, a close-up, or the product in use.
 - The final shot carries a line pointing to the yellow basket (for example "Tap the yellow basket").
 - Each variant takes a distinct angle and a different segment order, for example "problem -> solution", \
-"is it legit? let's test it", "quick unboxing reveal". Hooks must differ.
+"does it hold up? let's test it", "quick unboxing reveal". Hooks must differ.
 
 ON-SCREEN TEXT
 - Each text line is 3-7 words and stays on screen at least 1.5 s; start/end are seconds relative to its segment \
 and must lie inside the segment's output duration.
 - Honesty: every factual line (features, price, materials, performance, claims) must come from the owner's notes. \
-Set its "source" to an exact line or phrase copied from the notes. Every number in a line must also appear in the notes. \
+Set its "source" to one whole line copied from the notes, or a phrase of at least 3 words copied from one line. \
+Every number and every claim word in the text must appear in that same notes line. \
 Lines that only describe what is visible, or the call to action, use source "visual"; a "visual" line must \
-never contain a digit, %, a currency symbol (₱ $ € £ ¥) or a claim word (review, rated, stars, sold, left, only, \
-guarantee, best, #1, waterproof, lasts, proven, certified, original, authentic, legit) - such lines are claims and \
-need a source from the notes. Never invent reviews, statistics, guarantees, or scarcity. \
-If the notes say NO NOTES, use only "visual" lines and make no feature, price or performance claims.
+never contain a digit, %, a currency symbol (₱ $ € £ ¥) or a claim word (review, rated, rating, stars, sold, left, \
+only, guarantee, best, bestseller, #1, waterproof, lasts, proven, certified, original, authentic, legit, recommend, \
+limited) - such lines are claims and need a source from the notes. Never invent reviews, statistics, guarantees, \
+or scarcity. If the notes say NO NOTES, use only "visual" lines and make no feature, price or performance claims.
+
+HOOK, CAPTION AND HASHTAGS
+- The hook is on screen too: 3-7 words.
+- The hook and the caption may use a number or a claim word only if it appears in the owner's notes.
+- Hashtags must not contain a claim word (for example #bestseller, #legit, #1, #original) or a number unless \
+that word or number appears in the owner's notes. Prefer product, category and use hashtags.
 
 LANGUAGE
 - Write all text, the caption and the hashtags in the target language given in the request, unless the notes are \
@@ -112,21 +119,68 @@ def _norm(s: str) -> str:
     return "".join(s.lower().split())
 
 
-_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
+_NUMBER = re.compile(r"\d+(?:\.\d+)?%?")
+_CLAIM_STEMS = ("review", "rated", "rating", "stars", "sold", "left", "only", "guarantee", "best", "waterproof",
+                "lasts", "proven", "certified", "original", "authentic", "legit", "recommend", "limited")
 _CLAIM_WORDS = re.compile(
-    r"\b(?:reviews?|rated|rating|stars?|sold|left|only|guarantee|guaranteed|best|waterproof|lasts|"
-    r"proven|certified|original|authentic|legit)\b|#1", re.I)
-_CURRENCY = "₱$€£¥%"
+    r"\b(?:reviews?|rated|rating|stars?|sold|left|only|guarantee|guaranteed|best|bestsellers?|waterproof|lasts|"
+    r"proven|certified|original|authentic|legit|recommends?|recommended|limited)\b|#1(?!\d)", re.I)
+_CURRENCY = "₱$€£¥"
+MIN_SOURCE_WORDS, MIN_SOURCE_CHARS = 3, 12
 
 
-def _visual_claim(text: str) -> str | None:
-    """Why a line tagged 'visual' is really a claim, or None if it is purely descriptive."""
-    if _NUMBER.search(text) or any(ch in text for ch in _CURRENCY):
-        return "contains a number, percent or price"
-    if "basket" in text.lower():
-        return None  # call-to-action
-    m = _CLAIM_WORDS.search(text)
-    return f"contains the claim word '{m.group(0)}'" if m else None
+def _numbers(text: str) -> set[str]:
+    """Number tokens, with thousands separators dropped ("1,299" == "1299"); "50%" stays distinct from "50"."""
+    return set(_NUMBER.findall(_THOUSANDS.sub("", text)))
+
+
+def _words(text: str) -> str:
+    """Lowercase words separated by single spaces and padded, for whole-word containment checks."""
+    return " " + " ".join(re.findall(r"[^\W_]+", _THOUSANDS.sub("", text.lower()))) + " "
+
+
+def _has_claim(word: str, backing: str) -> bool:
+    word = word.lower()
+    return word in backing.lower() if word == "#1" else f" {word} " in _words(backing)
+
+
+def _claim_errors(text: str, backing: str) -> list[str]:
+    """Why `text` makes a claim that `backing` (notes, a cited notes line, or "" for visual) doesn't support."""
+    why = []
+    missing = sorted(_numbers(text) - _numbers(backing))
+    if missing:
+        why.append(f"uses number {', '.join(missing)}")
+    if not backing and any(ch in text for ch in _CURRENCY):
+        why.append("contains a price")
+    words = sorted({m.group(0).lower() for m in _CLAIM_WORDS.finditer(text) if not _has_claim(m.group(0), backing)})
+    if words:
+        why.append(f"uses the claim word {', '.join(repr(w) for w in words)}")
+    return why
+
+
+def _hashtag_errors(tag: str, notes: str) -> list[str]:
+    """Hashtags have no word breaks, so claim stems are matched anywhere inside the tag (#bestseller, #legitcheck)."""
+    body = tag.lower()
+    why = []
+    missing = sorted(_numbers(body) - _numbers(notes))
+    if missing:
+        why.append(f"uses number {', '.join(missing)}")
+    stems = [s for s in _CLAIM_STEMS if s in body and s not in notes.lower()]
+    if stems:
+        why.append(f"uses the claim word {', '.join(repr(s) for s in stems)}")
+    return why
+
+
+def _cited_lines(source: str, notes: str) -> str:
+    """The notes lines a source quotes: a whole line, or a phrase of >= 3 words or >= 12 chars on word boundaries."""
+    src = _words(source)
+    if not src.strip():
+        return ""
+    long_enough = len(src.split()) >= MIN_SOURCE_WORDS or len(src.strip()) >= MIN_SOURCE_CHARS
+    hits = [ln for ln in notes.splitlines()
+            if src == _words(ln) or (long_enough and src in _words(ln))]
+    return "\n".join(hits)
 
 
 def validate(plan: EditPlan, clips: dict[str, ClipInfo], notes: str) -> tuple[EditPlan, list[str]]:
@@ -135,8 +189,6 @@ def validate(plan: EditPlan, clips: dict[str, ClipInfo], notes: str) -> tuple[Ed
     wanted = config.STUDIO_VARIANTS
     if len(plan.variants) != wanted:
         errors.append(f"expected {wanted} variants, got {len(plan.variants)}")
-    notes_n = _norm(notes)
-    notes_numbers = set(_NUMBER.findall(notes))
 
     for vi, v in enumerate(plan.variants, 1):
         tag = f"variant {vi}"
@@ -169,18 +221,34 @@ def validate(plan: EditPlan, clips: dict[str, ClipInfo], notes: str) -> tuple[Ed
                 if t.end - t.start < MIN_TEXT_SECONDS:
                     errors.append(f"{tag}: text line '{t.text}' is on screen less than {MIN_TEXT_SECONDS}s")
                 if t.source.strip().lower() == "visual":
-                    why = _visual_claim(t.text)
+                    why = _claim_errors(t.text, "")
                     if why:
-                        errors.append(f"{tag}: text line '{t.text}' is tagged visual but {why}; "
+                        errors.append(f"{tag}: text line '{t.text}' is tagged visual but {'; '.join(why)}; "
                                       "claims must cite the owner's notes")
                     continue
-                if not _norm(t.source) or _norm(t.source) not in notes_n:
-                    errors.append(f"{tag}: text line '{t.text}' cites source '{t.source}' "
-                                  "which is not in the owner's notes")
-                missing = [n for n in _NUMBER.findall(t.text) if n not in notes_numbers]
-                if missing:
-                    errors.append(f"{tag}: text line '{t.text}' uses number {', '.join(missing)} "
-                                  "that is not in the owner's notes")
+                cited = _cited_lines(t.source, notes)
+                if not cited:
+                    errors.append(f"{tag}: text line '{t.text}' cites source '{t.source}' which is not in the "
+                                  "owner's notes (quote a whole notes line, or at least 3 words of one)")
+                    continue
+                why = _claim_errors(t.text, cited)
+                if why:
+                    errors.append(f"{tag}: text line '{t.text}' {'; '.join(why)} that its source line "
+                                  f"'{cited}' does not say")
+
+        n_words = len(v.hook.split())
+        if not MIN_WORDS <= n_words <= MAX_WORDS:
+            errors.append(f"{tag}: hook '{v.hook}' must have {MIN_WORDS}-{MAX_WORDS} words (has {n_words})")
+        why = _claim_errors(v.hook, notes)
+        if why:
+            errors.append(f"{tag}: hook '{v.hook}' {'; '.join(why)} that the owner's notes do not say")
+        why = _claim_errors(v.caption, notes)
+        if why:
+            errors.append(f"{tag}: caption {'; '.join(why)} that the owner's notes do not say")
+        for h in v.hashtags:
+            why = _hashtag_errors(h, notes)
+            if why:
+                errors.append(f"{tag}: hashtag '{h}' {'; '.join(why)} that the owner's notes do not say")
 
     hooks = [_norm(v.hook) for v in plan.variants]
     if len(set(hooks)) != len(hooks):
