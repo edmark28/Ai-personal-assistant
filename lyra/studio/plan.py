@@ -91,12 +91,13 @@ def _clip_label(c: ClipInfo) -> str:
 
 
 def build_messages(product: str, notes: str, clips: list[ClipInfo],
-                   frames: dict[str, list[tuple[float, Path]]]) -> list[dict]:
+                   frames: dict[str, list[tuple[float, Path]]], redo_note: str = "") -> list[dict]:
+    feedback = f"OWNER FEEDBACK: {redo_note.strip()}\n" if redo_note.strip() else ""
     content: list[dict] = [{"type": "text", "text": (
         f"Product: {product}\n"
         f"Variants to produce: {config.STUDIO_VARIANTS}\n"
         f"Target language: {config.STUDIO_LANGUAGE}\n"
-        f"Owner's notes:\n{notes.strip() or 'NO NOTES'}\n\nClips follow, each with sample frames.")}]
+        f"Owner's notes:\n{notes.strip() or 'NO NOTES'}\n{feedback}\nClips follow, each with sample frames.")}]
     for c in clips:
         content.append({"type": "text", "text": _clip_label(c)})
         for t, path in frames.get(c.name, []):
@@ -200,12 +201,12 @@ def _parse(resp) -> tuple[str, EditPlan | None, list[str]]:
 
 
 def make_plan(product: str, notes: str, clips: list[ClipInfo],
-              frames: dict[str, list[tuple[float, Path]]], client=None) -> EditPlan:
+              frames: dict[str, list[tuple[float, Path]]], client=None, redo_note: str = "") -> EditPlan:
     if client is None:
         from lyra.brain import brain
         client = brain.client
     by_name = {c.name: c for c in clips}
-    messages = build_messages(product, notes, clips, frames)
+    messages = build_messages(product, notes, clips, frames, redo_note)
     errors: list[str] = []
     for attempt in range(2):
         resp = client.messages.create(

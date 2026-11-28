@@ -7,6 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from . import config, store
 from .brain import brain
+from .studio import watcher
 from .tools import finance, gcal, mail, pc, phone
 
 log = logging.getLogger("lyra.scheduler")
@@ -112,6 +113,13 @@ def remind_events() -> None:
     store.save("reminded_events", state)
 
 
+def run_studio() -> None:
+    try:
+        watcher.run_once()
+    except Exception:
+        log.exception("Studio watcher run failed")
+
+
 def start() -> None:
     hh, mm = config.DAILY_REPORT_TIME.split(":")
     sched.add_job(run_daily_report, "cron", hour=int(hh), minute=int(mm), id="daily_report",
@@ -119,6 +127,8 @@ def start() -> None:
     sched.add_job(watch, "interval", minutes=config.WATCH_INTERVAL_MIN, id="watch",
                   max_instances=1, coalesce=True)
     sched.add_job(remind_events, "interval", minutes=1, id="event_reminders",
+                  max_instances=1, coalesce=True)
+    sched.add_job(run_studio, "interval", minutes=config.STUDIO_POLL_MIN, id="studio",
                   max_instances=1, coalesce=True)
     sched.start()
     log.info("Scheduler started: report at %s, watcher every %s min",

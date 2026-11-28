@@ -160,6 +160,15 @@ def test_make_plan_retries_once_then_succeeds():
     assert c.calls[0]["output_config"]["format"]["schema"] == plan_mod.PLAN_SCHEMA
 
 
+def test_make_plan_includes_owner_feedback():
+    c = FakeClient([json.dumps(three().to_dict())])
+    make_plan("Thing", "Sealed box", _clips(), {}, client=c, redo_note="make it punchier")
+    assert "OWNER FEEDBACK: make it punchier" in json.dumps(c.calls[0]["messages"])
+    c2 = FakeClient([json.dumps(three().to_dict())])
+    make_plan("Thing", "Sealed box", _clips(), {}, client=c2)
+    assert "OWNER FEEDBACK" not in json.dumps(c2.calls[0]["messages"])
+
+
 def test_make_plan_raises_after_second_failure():
     bad = json.dumps(three().to_dict() | {"variants": []})
     c = FakeClient([bad, bad])
