@@ -128,18 +128,22 @@ class Drive:
                 _, done = dl.next_chunk()
         return dest
 
+    def read_text(self, f: dict) -> str:
+        """Text of a .txt file, or of a Google Doc exported as plain text."""
+        if f["mimeType"] == GDOC_MIME:
+            raw = self.svc.files().export_media(fileId=f["id"], mimeType="text/plain").execute()
+        else:
+            raw = self.svc.files().get_media(fileId=f["id"]).execute()
+        return (raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else str(raw)).strip()
+
     def read_notes(self, folder_id: str) -> str:
         parts = []
         for f in sorted(self.list_files(folder_id), key=lambda f: f["name"]):
             if f["name"].lower() == REDO_NAME:
                 continue
-            if f["mimeType"] == GDOC_MIME:
-                raw = self.svc.files().export_media(fileId=f["id"], mimeType="text/plain").execute()
-            elif f["name"].lower().endswith(".txt"):
-                raw = self.svc.files().get_media(fileId=f["id"]).execute()
-            else:
+            if f["mimeType"] != GDOC_MIME and not f["name"].lower().endswith(".txt"):
                 continue
-            text = (raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else str(raw)).strip()
+            text = self.read_text(f)
             if text:
                 parts.append(text)
         return "\n\n".join(parts)
@@ -147,12 +151,12 @@ class Drive:
     def ready_folder(self, product: str) -> str:
         return self._folder(self.ensure_layout()["ready"], product)
 
-    def upload(self, path: Path, folder_id: str, mime: str) -> str:
+    def upload(self, path: Path, folder_id: str, mime: str, name: str | None = None) -> str:
         from googleapiclient.http import MediaFileUpload
 
         path = Path(path)
         media = MediaFileUpload(str(path), mimetype=mime, resumable=True)
-        body = {"name": path.name, "parents": [folder_id]}
+        body = {"name": name or path.name, "parents": [folder_id]}
         return self.svc.files().create(body=body, media_body=media, fields="id").execute()["id"]
 
     def delete(self, file_id: str) -> None:

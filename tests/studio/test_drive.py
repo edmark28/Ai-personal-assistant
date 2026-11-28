@@ -80,3 +80,23 @@ def test_download_ready_folder_upload_delete(tmp_data, tmp_path):
     assert svc.items[up]["parents"] == [pf] and svc.items[up]["content"] == b"data"
     d.delete(up)
     assert up not in svc.items
+
+
+def test_read_text_exports_google_doc_and_reads_plain(tmp_data):
+    svc = FakeService()
+    d = Drive(svc, FakeDownloader)
+    f = d.ensure_layout()["inbox"]
+    doc = svc.add("a", [f], mime=GDOC, content=b"\xef\xbb\xbfdoc text ")
+    txt = svc.add("b.txt", [f], mime="text/plain", content=b" plain ")
+    assert d.read_text({"id": doc, "mimeType": GDOC}) == "doc text"
+    assert d.read_text({"id": txt, "mimeType": "text/plain"}) == "plain"
+
+
+def test_upload_name_override(tmp_data, tmp_path):
+    svc = FakeService()
+    d = Drive(svc, FakeDownloader)
+    f = d.ensure_layout()["inbox"]
+    src = tmp_path / "1.mp4"
+    src.write_bytes(b"v")
+    fid = d.upload(src, f, "video/mp4", name="Raw: Name - 1.mp4")
+    assert svc.items[fid]["name"] == "Raw: Name - 1.mp4"

@@ -13,7 +13,10 @@ log = logging.getLogger("lyra.studio")
 def _alert(text: str, level: str) -> None:
     from ..scheduler import push_alert  # lazy: scheduler imports the watcher
 
-    push_alert(text, level)
+    try:
+        push_alert(text, level)
+    except Exception as e:
+        log.warning("studio alert failed: %s", e)
 
 
 def _sms(message: str) -> None:
@@ -28,18 +31,19 @@ def _sms(message: str) -> None:
 def publish(drive, product: str, videos: list[Path], plan: EditPlan) -> str:
     """Upload each video plus its caption file to Ready/<product>, replacing same-named files."""
     folder = drive.ready_folder(product)
-    uploads = []
-    for video, variant in zip(videos, plan.variants):
+    uploads = []  # (local path, Drive name, mime); Drive names carry the product name, local files stay ASCII-safe
+    for i, (video, variant) in enumerate(zip(videos, plan.variants), 1):
         video = Path(video)
-        caption = video.with_name(f"{video.stem} caption.txt")
+        caption = video.with_name(f"{video.stem}-caption.txt")
         caption.write_text(f"{variant.caption}\n\n{' '.join(variant.hashtags)}", encoding="utf-8")
-        uploads += [(video, "video/mp4"), (caption, "text/plain")]
-    names = {p.name for p, _ in uploads}
+        uploads += [(video, f"{product} - {i}.mp4", "video/mp4"),
+                    (caption, f"{product} - {i} caption.txt", "text/plain")]
+    names = {n for _, n, _ in uploads}
     for f in drive.list_files(folder):
         if f["name"] in names:
             drive.delete(f["id"])
-    for path, mime in uploads:
-        drive.upload(path, folder, mime)
+    for path, name, mime in uploads:
+        drive.upload(path, folder, mime, name=name)
     return folder
 
 

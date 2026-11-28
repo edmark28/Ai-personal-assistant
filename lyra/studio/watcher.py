@@ -1,6 +1,7 @@
 """Lyra Studio pipeline: watch the Drive inbox, edit each settled product folder, deliver to Ready."""
 import json
 import logging
+import re
 import shutil
 import time
 from pathlib import Path
@@ -10,7 +11,7 @@ from ..tools import phone
 from . import analyze, deliver
 from . import drive as drive_mod
 from .models import slugify
-from .plan import make_plan
+from .plan import PlanError, make_plan
 from .render import render_variant
 
 log = logging.getLogger("lyra.studio")
@@ -31,27 +32,18 @@ def _first_run_tips() -> None:
     if store.load(TIPS_KEY, False):
         return
     store.save(TIPS_KEY, True)
-    from ..scheduler import push_alert  # lazy: scheduler imports this module
-
-    push_alert(FIRST_RUN_TIPS, "info")
-    if phone.configured():
-        try:
-            phone.text_me(FIRST_RUN_TIPS)
-        except Exception as e:
-            log.warning("studio tips SMS failed: %s", e)
+    deliver._alert(FIRST_RUN_TIPS, "info")
+    deliver._sms(FIRST_RUN_TIPS)
 
 
 def _download_clips(drive, folder_id: str, clips_dir: Path) -> list[Path]:
     videos = [f for f in drive.list_files(folder_id) if f["mimeType"].startswith(drive_mod.VIDEO_MIMES)]
     videos.sort(key=lambda f: (f["name"], f["id"]))
-    seen: set[str] = set()
     paths = []
     for i, f in enumerate(videos, 1):
-        name = f["name"].replace("/", "_").replace("\\", "_")
-        if name in seen:
-            name = f"{i}-{name}"
-        seen.add(name)
-        paths.append(drive.download(f["id"], clips_dir / name))
+        stem, suffix = Path(f["name"]).stem, Path(f["name"]).suffix.lower()
+        suffix = re.sub(r"[^a-z0-9.]", "", suffix)
+        paths.append(drive.download(f["id"], clips_dir / f"{i}-{slugify(stem)}{suffix}"))
     return paths
 
 
@@ -78,15 +70,12 @@ def process_product(drive, folder: dict, client=None, redo_note: str = "") -> li
     (work / "plan.json").write_text(json.dumps(plan.to_dict(), indent=2), encoding="utf-8")
 
     by_name = {c.name: c for c in clips}
-    safe = name.replace("/", "_").replace("\\", "_")
     videos = []
     for i, variant in enumerate(plan.variants[:config.STUDIO_VARIANTS], 1):
-        out = work / "out" / f"{safe} - {i}.mp4"
+        out = work / "out" / f"{i}.mp4"
         out.parent.mkdir(parents=True, exist_ok=True)
         videos.append(render_variant(variant, by_name, out, work / f"render{i}"))
     deliver.publish(drive, name, videos, plan)
-    deliver.notify_ready(name, len(videos))
-    _first_run_tips()
     return videos
 
 
@@ -94,9 +83,21 @@ def _redo_file(drive, folder_id: str) -> dict | None:
     return next((f for f in drive.list_files(folder_id) if f["name"].lower() == drive_mod.REDO_NAME), None)
 
 
-def _read_text(drive, file_id: str) -> str:
-    raw = drive.svc.files().get_media(fileId=file_id).execute()
-    return (raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else str(raw)).strip()
+def _after_publish(drive, name: str, n: int, redo: dict | None) -> None:
+    """Best-effort follow-ups once videos are safely in Ready: log failures, never retry the product."""
+    for step in (lambda: deliver.notify_ready(name, n),
+                 lambda: redo and drive.delete(redo["id"]),
+                 _first_run_tips):
+        try:
+            step()
+        except Exception:
+            log.exception("studio: post-publish step failed for %s", name)
+
+
+def _reason(e: Exception) -> str:
+    if isinstance(e, PlanError):
+        return "the edit plan didn't pass its checks"
+    return "something went wrong while editing"
 
 
 def run_once(drive=None, now: float | None = None) -> dict:
@@ -122,19 +123,18 @@ def run_once(drive=None, now: float | None = None) -> dict:
             continue
         attempts = st["attempts"] if st and st["status"] == "retry" else 0
         try:
-            note = _read_text(drive, redo["id"]) if redo else ""
-            process_product(drive, folder, redo_note=note)
-            if redo:
-                drive.delete(redo["id"])
+            note = drive.read_text(redo) if redo else ""
+            videos = process_product(drive, folder, redo_note=note)
             state[fid] = {"status": "done", "processed_at": now, "attempts": 0}
             summary["processed"].append(name)
+            _after_publish(drive, name, len(videos), redo)
         except Exception as e:
             log.exception("studio: processing %s failed", name)
             attempts += 1
             final = attempts >= MAX_ATTEMPTS
             state[fid] = {"status": "failed" if final else "retry", "processed_at": now, "attempts": attempts}
             summary["failed"].append(name)
-            deliver.notify_failed(name, str(e) or type(e).__name__, final)
+            deliver.notify_failed(name, _reason(e), final)
         store.save(STATE_KEY, state)
 
     deliver.cleanup(config.STUDIO_DIR / "work")

@@ -105,7 +105,7 @@ def test_caption_file_has_caption_blank_line_hashtags(env):
 def test_run_once_ignores_photos_and_txt_as_clips(env):
     env.product(files=(("img.jpg", "image/jpeg"), ("notes.txt", "text/plain"), ("a.mp4", "video/mp4")))
     watcher.run_once(env.drive, now=SETTLED)
-    assert env.plan_calls[0]["names"] == ["a.mp4"]
+    assert env.plan_calls[0]["names"] == ["1-a.mp4"]
     assert env.plan_calls[0]["notes"] == "x"
 
 
@@ -113,7 +113,7 @@ def test_duplicate_clip_names_get_index_prefix(env):
     env.product(files=(("a.mp4", "video/mp4"), ("a.mp4", "video/mp4")))
     watcher.run_once(env.drive, now=SETTLED)
     names = env.plan_calls[0]["names"]
-    assert len(names) == 2 and len(set(names)) == 2 and "a.mp4" in names and any(n.endswith("-a.mp4") for n in names)
+    assert names == ["1-a.mp4", "2-a.mp4"]
 
 
 def test_unreadable_clip_is_skipped_and_none_left_fails(env, monkeypatch):
@@ -229,4 +229,53 @@ def test_process_product_with_real_probe(tmp_data, monkeypatch, ffmpeg_available
     monkeypatch.setattr(watcher, "_first_run_tips", lambda: None)
     videos = watcher.process_product(d, {"id": fid, "name": "Real", "newest_modified": 0})
     assert len(videos) == 3
-    assert seen["clips"][0].width == 360 and seen["frames"]["c.mp4"]
+    assert seen["clips"][0].width == 360 and seen["frames"]["1-c.mp4"]
+
+
+def test_unsafe_names_stay_off_disk_but_kept_in_drive(env):
+    product = 'Ñaña\'s "Pro": ⭐?'
+    env.product(product, files=(("my:clip?.MOV", "video/quicktime"),))
+    out = watcher.run_once(env.drive, now=SETTLED)
+    assert out["processed"] == [product]
+    assert env.plan_calls[0]["names"] == ["1-my-clip.mov"]
+    assert env.ready_names(product) == sorted(
+        [f"{product} - {i}.mp4" for i in (1, 2, 3)] + [f"{product} - {i} caption.txt" for i in (1, 2, 3)])
+    work = config.STUDIO_DIR / "work"
+    for p in work.rglob("*"):
+        rel = str(p.relative_to(work))
+        assert rel.isascii() and not any(c in rel for c in ':?*"<>|'), rel
+
+
+def test_post_publish_failures_do_not_flip_done(env, monkeypatch):
+    import lyra.scheduler as sched
+
+    def boom(*a, **k):
+        raise RuntimeError("alert down")
+
+    monkeypatch.setattr(sched, "push_alert", boom)
+    fid = env.product()
+    out = watcher.run_once(env.drive, now=SETTLED)
+    assert out["processed"] == ["Widget"] and out["failed"] == []
+    assert store.load("studio_state", {})[fid]["status"] == "done"
+    assert not any("couldn't finish" in t for t in env.texts)
+    assert len(env.render_calls) == 3
+
+
+def test_failure_reasons_are_short(env):
+    from lyra.studio.plan import PlanError
+    env.product()
+    env.plan_error = PlanError(["secret detail"])
+    watcher.run_once(env.drive, now=SETTLED)
+    assert "the edit plan didn't pass its checks" in env.texts[-1] and "secret" not in env.texts[-1]
+    env.plan_error = RuntimeError("secret detail")
+    watcher.run_once(env.drive, now=SETTLED + 600)
+    assert "something went wrong while editing" in env.texts[-1] and "secret" not in env.texts[-1]
+
+
+def test_redo_note_read_from_google_doc(env):
+    fid = env.product()
+    watcher.run_once(env.drive, now=SETTLED)
+    env.svc.add("redo.txt", [fid], mime="application/vnd.google-apps.document", content=b"doc feedback",
+                modified="2026-01-01T02:00:00Z")
+    watcher.run_once(env.drive, now=_ts("2026-01-01T03:00:00Z"))
+    assert env.plan_calls[1]["redo_note"] == "doc feedback"
