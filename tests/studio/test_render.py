@@ -78,3 +78,18 @@ def test_render_text_with_special_chars(ffmpeg_available, tmp_path):
                  hook="It's [here]; a, b: c")
     out = render.render_variant(v, {"c.mp4": probe(src)}, tmp_path / "o.mp4", tmp_path / "work")
     assert probe(out).height == 1920
+
+
+def test_render_font_dir_with_special_chars(ffmpeg_available, tmp_path, monkeypatch):
+    import shutil
+
+    from lyra.studio import style
+    fd = tmp_path / "fo:nt's dir"
+    fd.mkdir()
+    font = fd / style.FONT_FILE.name
+    shutil.copy(style.FONT_FILE, font)
+    monkeypatch.setattr(style, "FONT_FILE", font)
+    src = make_clip(tmp_path / "c.mp4", 2, 720, 1280, 30)
+    v = _variant([Segment("c.mp4", 0, 2, "none", [TextLine("Hello there", 0.3, 1.7, "visual")])])
+    out = render.render_variant(v, {"c.mp4": probe(src)}, tmp_path / "o.mp4", tmp_path / "work")
+    assert probe(out).height == 1920

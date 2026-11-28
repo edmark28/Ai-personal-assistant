@@ -1,4 +1,5 @@
 """ffmpeg renderer: per-segment intermediates, join with dissolves, burn text."""
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,13 +20,6 @@ def _run(cmd: list, cwd: Path) -> None:
     except subprocess.CalledProcessError as e:
         tail = e.stderr.decode(errors="replace").strip()[-1500:]
         raise RuntimeError(f"ffmpeg failed: {tail}") from e
-
-
-def _escape_filter_value(p: Path) -> str:
-    s = str(p).replace("\\", "/")
-    for ch in (":", "'", ",", "[", "]", ";"):
-        s = s.replace(ch, "\\" + ch)
-    return s
 
 
 def render_segment(seg: Segment, clip: ClipInfo, out: Path, work: Path) -> Path:
@@ -66,8 +60,7 @@ def render_segment(seg: Segment, clip: ClipInfo, out: Path, work: Path) -> Path:
     return out
 
 
-def _join_graph(durations: list[float], transitions: set[int], ass_name: str,
-                fontsdir: Path) -> tuple[str, list[float]]:
+def _join_graph(durations: list[float], transitions: set[int], ass_name: str) -> tuple[str, list[float]]:
     """Filter graph joining N inputs; returns (graph, segment start times in output)."""
     parts = []
     for i in range(len(durations)):
@@ -89,7 +82,7 @@ def _join_graph(durations: list[float], transitions: set[int], ass_name: str,
             starts.append(cur_len)
             cur_len += durations[i]
         v, a = nv, na
-    parts.append(f"[{v}]subtitles={ass_name}:fontsdir={_escape_filter_value(fontsdir)}[vout]")
+    parts.append(f"[{v}]subtitles={ass_name}:fontsdir=fonts[vout]")
     parts.append(f"[{a}]anull[aout]")
     return ";".join(parts), starts
 
@@ -100,13 +93,15 @@ def render_variant(variant: Variant, clips: dict[str, ClipInfo], out: Path, work
     out = Path(out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    # Fonts are copied under work/ so no repo path ever enters a filter string.
+    (work / "fonts").mkdir(exist_ok=True)
+    shutil.copy2(style.FONT_FILE, work / "fonts" / style.FONT_FILE.name)
     seg_files = [render_segment(seg, clips[seg.clip], work / f"seg-{i:02d}.mp4", work)
                  for i, seg in enumerate(variant.segments)]
     durations = [s.out_duration for s in variant.segments]
     ass_name = f"{out.stem if out.stem.isascii() else 'v'}-sub.ass".replace(" ", "-")
     ass_name = "v1.ass" if not ass_name.replace("-", "").replace(".", "").isalnum() else ass_name
-    graph, starts = _join_graph(durations, set(variant.transitions), ass_name,
-                                style.FONT_FILE.parent)
+    graph, starts = _join_graph(durations, set(variant.transitions), ass_name)
     (work / ass_name).write_text(style.build_ass(variant, starts), encoding="utf-8")
 
     cmd = [config.FFMPEG, "-y", "-v", "error"]
