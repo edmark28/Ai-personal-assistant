@@ -6,7 +6,7 @@ Open `index.html` in any modern browser (it loads three.js from a CDN, so you ne
 ## What you can do
 - **Rotate / zoom** around the car; jump to front, side, rear, top, engine bay, driver seat or rear cabin views.
 - **Open the doors, hood and spare-tyre back door** by clicking them (or from the Body tab).
-- **Body:** paint colour and finish, roof / bumper / mirror colours, side stripes, window tint,
+- **Body:** paint colour and finish, GLS Sport two-tone lower cladding with arch flares, roof / bumper / mirror colours, side stripes, window tint,
   front & rear bumpers, hood (scoop, vented, carbon), grille, roof rack, roof spoiler, side steps, mud flaps.
 - **Wheels:** 4 rim styles, 14–18" sizes, rim colour, highway / all-terrain / low-profile tyres,
   ride height (lowered to lifted), camber and front-wheel steering angle.
