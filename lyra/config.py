@@ -33,7 +33,12 @@ CHAT_EFFORT = env("CHAT_EFFORT", "low")      # low keeps voice replies snappy
 REPORT_EFFORT = env("REPORT_EFFORT", "medium")
 
 # --- Server ---------------------------------------------------------------
+# Phone access: other devices on your Wi-Fi can use Lyra after logging in with LYRA_PASSWORD.
+PHONE_ACCESS = env("PHONE_ACCESS", "false").lower() == "true"
+LYRA_PASSWORD = env("LYRA_PASSWORD")
 HOST = env("HOST", "127.0.0.1")
+if PHONE_ACCESS and HOST in ("127.0.0.1", "localhost", ""):
+    HOST = "0.0.0.0"  # listen on the home network too
 PORT = int(env("PORT", "8765"))
 
 # --- Voice ----------------------------------------------------------------
@@ -69,6 +74,13 @@ MONTHLY_BUDGET = float(env("MONTHLY_BUDGET", "0") or 0)
 TIKTOK_CLIENT_KEY = env("TIKTOK_CLIENT_KEY")
 TIKTOK_CLIENT_SECRET = env("TIKTOK_CLIENT_SECRET")
 TIKTOK_REDIRECT_URI = env("TIKTOK_REDIRECT_URI")
+
+# --- Creator: TikTok Shop affiliate + content pipeline ----------------------
+CONTENT_LANGUAGE = env("CONTENT_LANGUAGE", "English")  # e.g. Taglish, Filipino, English
+AFFILIATE_TO_FINANCE = env("AFFILIATE_TO_FINANCE", "true").lower() == "true"  # commission counts as income
+LINK_CHECK_TIME = env("LINK_CHECK_TIME", "09:00")  # daily affiliate link check; empty to turn off
+WEEKLY_REPORT_DAY = env("WEEKLY_REPORT_DAY", "mon")  # mon..sun
+WEEKLY_REPORT_TIME = env("WEEKLY_REPORT_TIME", "08:00")  # weekly hooks & products report; empty to turn off
 
 # --- Spotify --------------------------------------------------------------
 SPOTIFY_CLIENT_ID = env("SPOTIFY_CLIENT_ID")

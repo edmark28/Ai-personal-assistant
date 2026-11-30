@@ -5,6 +5,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const api = async (path, opts = {}) => {
     const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+    if (r.status === 401) { location.href = "/login"; throw new Error("logged out"); }
     if (!r.ok && r.status !== 204) throw new Error(`${path} ${r.status}`);
     return r;
   };
@@ -115,7 +116,10 @@
   });
 
   /* ---------------- Speech recognition: wake word + push-to-talk ---------------- */
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Browsers only allow the microphone on this PC (localhost) or over HTTPS, so on a phone over Wi-Fi
+  // you type, or use your keyboard's dictation mic. Lyra still speaks her replies.
+  const SR = window.isSecureContext ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+  const touch = window.matchMedia("(pointer: coarse)").matches;
   let rec = null, recRunning = false;
   let ptt = false, pttBuffer = "", lastInterim = "";
   let awaitingCommand = false, awaitTimer = null;
@@ -141,7 +145,9 @@
 
   function initRecognition() {
     if (!SR) {
-      $("hintText").textContent = "Voice input needs Chrome or Edge — you can still type.";
+      document.body.classList.add("no-mic");
+      $("hintText").textContent = window.isSecureContext ? "Voice input needs Chrome or Edge — you can still type."
+        : "Type below, or tap the 🎤 on your keyboard to dictate";
       $("dotMic").className = "dot err";
       return;
     }
@@ -207,7 +213,8 @@
   $("pttBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); pttDown(); });
   window.addEventListener("pointerup", pttUp);
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && !e.repeat && document.activeElement !== $("chatInput")) { e.preventDefault(); pttDown(); }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+    if (e.code === "Space" && !e.repeat && !typing && $("studio").hidden) { e.preventDefault(); pttDown(); }
     if (e.code === "Escape") stopSpeaking();
   });
   window.addEventListener("keyup", (e) => { if (e.code === "Space" && ptt) { e.preventDefault(); pttUp(); } });
@@ -218,7 +225,8 @@
   });
   function updateHint() {
     if (!SR) return;
-    $("hintText").textContent = wakeOn() ? `Say "${cfg.name}" or hold SPACE to talk` : "Hold SPACE or the mic to talk";
+    const hold = touch ? "hold the mic" : "hold SPACE";
+    $("hintText").textContent = wakeOn() ? `Say "${cfg.name}" or ${hold} to talk` : `Hold ${touch ? "the mic" : "SPACE or the mic"} to talk`;
   }
 
   function chime() {
@@ -507,6 +515,17 @@
     setTimeout(refreshMusic, 400);
   }));
 
+  function renderAffiliate(a) {
+    const el = $("affStrip");
+    if (!a || a.error || !a.configured) {
+      el.innerHTML = a && !a.error ? `Affiliate tracker: add your TikTok Shop products in <b>Creator Studio</b>` : ""; return;
+    }
+    const ch = a.change_pct == null ? "" : ` <span class="delta ${a.change_pct >= 0 ? "up" : "down"}">${a.change_pct >= 0 ? "▲" : "▼"} ${Math.abs(a.change_pct)}%</span>`;
+    const bad = a.link_issues?.length ? `<span class="warn">⚠ ${a.link_issues.length} link${a.link_issues.length > 1 ? "s" : ""}</span>` : "";
+    el.innerHTML = `Affiliate this month: <b>${money(a.currency, a.commission)}</b>${ch} · ${a.orders} orders${bad}`;
+  }
+  $("affStrip").addEventListener("click", () => window.LyraStudio?.open("earnings"));
+
   let latestReport = null;
   function renderReport(r) { latestReport = r; }
 
@@ -516,6 +535,7 @@
       $("dotNet").className = "dot on";
       renderLocation(d.location); renderWeather(d.weather); renderMail(d.mail); renderTasks(d.tasks);
       renderFinance(d.finance); renderSocial(d.tiktok); renderCalendar(d.calendar); renderNews(d.news); renderAlerts(d.alerts); renderReport(d.report);
+      renderAffiliate(d.affiliate);
     } catch { $("dotNet").className = "dot err"; }
   }
 
@@ -581,6 +601,7 @@
   async function boot() {
     try { Object.assign(cfg, await (await api("/api/config")).json()); } catch {}
     document.querySelectorAll("[data-name]").forEach((el) => (el.textContent = cfg.name.toUpperCase()));
+    if (cfg.remote) { document.body.classList.add("remote"); $("phoneBtn").hidden = true; $("logoutBtn").hidden = false; }
     document.title = `${cfg.name.toUpperCase()} HUD`;
     $("chatInput").placeholder = `Type to ${cfg.name}…`;
     try { if (localStorage.getItem("lyra.wake") === "0") $("wakeToggle").checked = false; } catch {}
@@ -596,6 +617,7 @@
     $("boot").classList.add("gone");
     ensureAudio();
     try {
+      if (!SR) throw new Error("no microphone here");
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const s = audioCtx.createMediaStreamSource(stream);
       micAnalyser = audioCtx.createAnalyser(); micAnalyser.fftSize = 256;
@@ -613,5 +635,31 @@
     addMsg("ai", greet); speak(greet);
   };
 
+  /* ---------------- Phone ---------------- */
+  $("phoneBtn").onclick = async () => {
+    $("phone").hidden = false; $("phoneBody").textContent = "Checking…";
+    try {
+      const p = await (await api("/api/phone")).json();
+      $("phoneBody").innerHTML = p.enabled && p.urls.length ? `
+        <div class="qr">${p.qr}</div>
+        <ol class="steps">
+          <li>Connect your phone to the <b>same Wi-Fi</b> as this PC.</li>
+          <li>Scan the code with your camera, or open <b class="url">${esc(p.urls[0])}</b></li>
+          <li>Log in with your <code>LYRA_PASSWORD</code>.</li>
+          <li>Add it to your home screen: Chrome menu ⋮ → <i>Add to Home screen</i>, or Safari share ↑ → <i>Add to Home Screen</i>.</li>
+        </ol>
+        ${p.urls.length > 1 ? `<p class="small">Other addresses for this PC: ${p.urls.slice(1).map(esc).join(", ")}</p>` : ""}
+        <p class="small">Doesn't load? Windows Firewall is probably blocking it: right-click <code>scripts\\allow_phone_access.bat</code> → Run as administrator.</p>`
+        : `<p>${esc(p.reason || "Couldn't find this PC on your home network. Is it connected to Wi-Fi or a router?")}</p>
+        <ol class="steps"><li>Open the <code>.env</code> file and set <code>PHONE_ACCESS=true</code> and <code>LYRA_PASSWORD=</code> a password of 8+ characters.</li>
+        <li>Restart ${esc(cfg.name)} (run <code>scripts\\stop_lyra.bat</code>, then start her again).</li><li>Click <b>Phone</b> again for the QR code.</li></ol>`;
+    } catch { $("phoneBody").textContent = "Couldn't get the phone setup info."; }
+  };
+  $("phoneClose").onclick = () => { $("phone").hidden = true; };
+  $("phone").addEventListener("click", (e) => { if (e.target.id === "phone") $("phone").hidden = true; });
+  $("logoutBtn").onclick = async () => { await fetch("/logout", { method: "POST" }); location.href = "/login"; };
+
+  window.lyraRefreshHud = refreshHud;
+  window.lyraSpeak = (text) => { addMsg("ai", text); speak(text); };
   boot();
 })();

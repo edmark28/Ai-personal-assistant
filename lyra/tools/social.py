@@ -73,8 +73,47 @@ def tiktok_overview(video_count: int = 6) -> dict:
     change = days[-1] - days[-2] if len(days) > 1 else 0
 
     return {"configured": True, "profile": profile, "follower_change": change, "videos": [
-        {"title": (v.get("title") or "untitled")[:80], "views": v.get("view_count", 0),
+        {"id": str(v.get("id", "")), "title": (v.get("title") or "untitled")[:80], "views": v.get("view_count", 0),
          "likes": v.get("like_count", 0), "comments": v.get("comment_count", 0),
          "shares": v.get("share_count", 0), "created": time.strftime("%Y-%m-%d", time.localtime(v.get("create_time", 0)))}
         for v in videos
     ]}
+
+
+VIDEO_FIELDS = "id,title,video_description,create_time,share_url,duration,view_count,like_count,comment_count,share_count"
+
+
+def _slim_video(v: dict) -> dict:
+    return {"id": str(v.get("id", "")), "title": (v.get("title") or v.get("video_description") or "untitled")[:150],
+            "created_ts": v.get("create_time", 0),
+            "created": time.strftime("%Y-%m-%d", time.localtime(v.get("create_time", 0))),
+            "url": v.get("share_url", ""), "duration": v.get("duration", 0),
+            "views": v.get("view_count", 0), "likes": v.get("like_count", 0),
+            "comments": v.get("comment_count", 0), "shares": v.get("share_count", 0)}
+
+
+@store.cached(900)
+def videos_since(since_ts: int, max_pages: int = 8) -> list[dict]:
+    """Every video posted since `since_ts` with current stats, newest first (pages through the API).
+
+    Each result also refreshes data/tiktok_videos.json, a local snapshot of your videos' latest numbers.
+    """
+    if not configured():
+        return []
+    h = {"Authorization": f"Bearer {_token()}"}
+    out, cursor = [], None
+    for _ in range(max_pages):
+        body = {"max_count": 20, **({"cursor": cursor} if cursor else {})}
+        r = requests.post(f"{API}/video/list/", headers=h, timeout=15, params={"fields": VIDEO_FIELDS}, json=body)
+        r.raise_for_status()
+        data = r.json().get("data", {})
+        page = [_slim_video(v) for v in data.get("videos", [])]
+        out += [v for v in page if v["created_ts"] >= since_ts]
+        if not data.get("has_more") or not page or page[-1]["created_ts"] < since_ts:
+            break
+        cursor = data.get("cursor")
+    snap = store.load("tiktok_videos", {})
+    for v in out:
+        snap[v["id"]] = {**v, "updated": time.strftime("%Y-%m-%d %H:%M")}
+    store.save("tiktok_videos", dict(sorted(snap.items(), key=lambda kv: -kv[1]["created_ts"])[:300]))
+    return out
