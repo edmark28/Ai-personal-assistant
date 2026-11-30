@@ -70,6 +70,11 @@ TIKTOK_CLIENT_KEY = env("TIKTOK_CLIENT_KEY")
 TIKTOK_CLIENT_SECRET = env("TIKTOK_CLIENT_SECRET")
 TIKTOK_REDIRECT_URI = env("TIKTOK_REDIRECT_URI")
 
+# --- Creator: TikTok Shop affiliate + content pipeline ----------------------
+CONTENT_LANGUAGE = env("CONTENT_LANGUAGE", "English")  # e.g. Taglish, Filipino, English
+AFFILIATE_TO_FINANCE = env("AFFILIATE_TO_FINANCE", "true").lower() == "true"  # commission counts as income
+LINK_CHECK_TIME = env("LINK_CHECK_TIME", "09:00")  # daily affiliate link check; empty to turn off
+
 # --- Spotify --------------------------------------------------------------
 SPOTIFY_CLIENT_ID = env("SPOTIFY_CLIENT_ID")
 SPOTIFY_CLIENT_SECRET = env("SPOTIFY_CLIENT_SECRET")

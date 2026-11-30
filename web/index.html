@@ -115,6 +115,7 @@
         <div class="toggles">
           <label class="switch"><input type="checkbox" id="wakeToggle" checked><span></span>Wake word</label>
           <button id="briefBtn" class="btn-line">Daily briefing</button>
+          <button id="studioBtn" class="btn-line">Creator studio</button>
           <button id="muteBtn" class="btn-line">Mute voice</button>
         </div>
       </div>
@@ -147,6 +148,7 @@
       <article class="panel" id="pSocial">
         <h2><span>07</span>Social · TikTok</h2>
         <div id="social"></div>
+        <button id="affStrip" class="aff-strip" title="Open Creator Studio"></button>
       </article>
     </section>
   </main>
@@ -169,7 +171,61 @@
     </div>
   </aside>
 
+  <!-- Creator Studio: TikTok content pipeline + affiliate tracker -->
+  <aside id="studio" class="briefing" hidden>
+    <div class="briefing-card studio-card panel">
+      <h2><span>◆</span>Creator Studio <em id="stMonth" class="tag"></em></h2>
+      <nav class="st-tabs" role="tablist">
+        <button data-tab="pipeline" class="on">Pipeline</button>
+        <button data-tab="products">Products</button>
+        <button data-tab="earnings">Earnings</button>
+        <button id="studioClose" class="st-close" title="Close (Esc)">✕</button>
+      </nav>
+
+      <section data-pane="pipeline">
+        <form id="ideaForm" class="st-form" autocomplete="off">
+          <input name="idea" placeholder="New video idea, e.g. ₱500 dash cam vs ₱5,000 one" required>
+          <select name="product" id="ideaProduct"><option value="">No product</option></select>
+          <button class="btn-line">Add idea</button>
+        </form>
+        <div id="board" class="board"></div>
+        <div id="itemView" class="item-view" hidden></div>
+      </section>
+
+      <section data-pane="products" hidden>
+        <form id="productForm" class="st-form grid" autocomplete="off">
+          <input name="name" placeholder="Product name" required>
+          <input name="link" placeholder="TikTok Shop affiliate link">
+          <select name="niche">
+            <option value="gadgets">Gadgets</option>
+            <option value="car accessories">Car accessories</option>
+            <option value="men's skincare">Men's skincare</option>
+          </select>
+          <input name="price" type="number" step="0.01" min="0" placeholder="Price">
+          <input name="commission_rate" type="number" step="0.1" min="0" max="100" placeholder="Comm. %">
+          <input name="notes" placeholder="Selling points (optional)">
+          <button class="btn-line">Add product</button>
+        </form>
+        <div class="st-actions"><button id="checkLinks" class="btn-line">Check links now</button><span id="checkMsg" class="muted small"></span></div>
+        <div id="productTable" class="st-table"></div>
+      </section>
+
+      <section data-pane="earnings" hidden>
+        <div id="earnStats" class="earn-stats"></div>
+        <div class="st-actions">
+          <label class="btn-line file-btn">Import TikTok CSV<input type="file" id="csvFile" accept=".csv,text/csv" hidden></label>
+          <span id="importMsg" class="muted small">Export your affiliate orders from TikTok Shop's affiliate centre and import the CSV here. Re-importing never double-counts.</span>
+        </div>
+        <div class="earn-grid">
+          <div><label>Top products</label><div id="earnTop" class="cats"></div></div>
+          <div><label>By niche</label><div id="earnNiche" class="cats"></div></div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
   <audio id="voice" crossorigin="anonymous"></audio>
   <script src="/static/hud.js"></script>
+  <script src="/static/studio.js"></script>
 </body>
 </html>

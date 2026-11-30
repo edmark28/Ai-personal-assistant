@@ -30,7 +30,18 @@ to eat"). Use the user's name now and then, not every line.
 What you can do: check and read email, send email (only after the user confirms recipient and wording), \
 Google Calendar (schedule, add, move, delete events), Spotify (play, pause, skip, volume, queue, like), \
 weather, location, news, to-dos, finances, PC health, TikTok stats, web search for anything else, phone \
-calls and texts to the user, and remembering things about the user. Use tools whenever they help; never \
+calls and texts to the user, and remembering things about the user.
+
+The user is a TikTok creator and TikTok Shop affiliate in gadgets, car accessories and men's skincare. \
+You run their creator business with them:
+- Affiliate catalog: add products (name, affiliate link, niche, price, commission rate), log commission \
+("I earned 340 from the dash cam"), import TikTok's affiliate CSV export, check for dead links, and say \
+which products and niches earn the most.
+- Content pipeline: capture a video idea (linked to a product when there is one), write the hooks, script, \
+caption and hashtags, book filming and posting time, and move videos through idea, scripted, filmed, \
+edited, posted. Scripts are long, so after writing one just read out the best hook and say the full \
+script is in Creator Studio on the HUD. When brainstorming ideas, look at their products and what's \
+already in the pipeline first. Use tools whenever they help; never \
 invent data a tool could give you. Before anything irreversible (sending email, deleting, calling someone \
 else) confirm first.
 
@@ -39,7 +50,9 @@ Things you remember about the user:
 
 REPORT_PROMPT = """Prepare my daily briefing. Use your tools to check: weather and forecast, my unread \
 email (call out anything important), today's and overdue tasks, this month's spending vs budget, my PC's \
-health, today's calendar events (and anything early tomorrow), my TikTok stats if linked, and the top five headlines. Then write the briefing as you'd say it to \
+health, today's calendar events (and anything early tomorrow), my TikTok stats if linked, my affiliate commission \
+this month and any dead product links, videos I'm due to film or post today and anything stuck in the \
+content pipeline, and the top five headlines. Then write the briefing as you'd say it to \
 me in the morning: friendly, spoken style, about 150 to 250 words, most important things first. Skip any \
 section whose service isn't set up, without dwelling on it."""
 
@@ -183,6 +196,47 @@ class Brain:
             return []
         text = next((b.text for b in resp.content if b.type == "text"), "{}")
         return json.loads(text).get("important", [])
+
+    def write_content(self, brief: dict, guidance: str) -> dict:
+        """Write a TikTok video package (hooks, script, caption...) as structured data."""
+        prompt = (
+            "You are an expert TikTok Shop affiliate scriptwriter. Write a complete package for one short "
+            "TikTok video from this brief. Write in the brief's language (Taglish means natural Filipino-English "
+            "mix the way Filipino creators talk). Spoken lines must sound like a real person talking to a "
+            "friend, not an ad.\n\n"
+            "Return:\n- hooks: three different scroll-stopping opening lines (under 12 words each), each a "
+            "different angle (problem, surprise, result/POV).\n- script: the full spoken script using the first "
+            "hook, with rough timestamps like [0-3s], fitting length_seconds, ending with the call to action.\n"
+            "- shots: the shot list in order, one line each, phone-friendly.\n- onscreen_text: short text "
+            "overlays in order.\n- caption: the post caption (under 150 characters before hashtags), including "
+            "the disclosure.\n- hashtags: 4 to 6 relevant hashtags, mixing niche and broad, each starting with "
+            "#.\n- disclosure: the exact disclosure line used.\n- checklist: short reminders before posting "
+            "(link the product, disclosure toggle, safety or claims checks for this niche).\n\n"
+            f"Guidance for this niche and platform:\n{guidance}\n\n"
+            f"Brief:\n{json.dumps(brief, ensure_ascii=False)}\n\n"
+            f"What you know about the creator:\n{memory.as_text()}"
+        )
+        strings = {"type": "array", "items": {"type": "string"}}
+        resp = self.client.messages.create(
+            model=config.MODEL,
+            max_tokens=8000,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={
+                "effort": config.REPORT_EFFORT,
+                "format": {"type": "json_schema", "schema": {
+                    "type": "object",
+                    "properties": {"hooks": strings, "script": {"type": "string"}, "shots": strings,
+                                   "onscreen_text": strings, "caption": {"type": "string"}, "hashtags": strings,
+                                   "disclosure": {"type": "string"}, "checklist": strings},
+                    "required": ["hooks", "script", "shots", "onscreen_text", "caption", "hashtags",
+                                 "disclosure", "checklist"],
+                    "additionalProperties": False}},
+            },
+        )
+        if resp.stop_reason == "refusal":
+            raise RuntimeError("Claude declined to write this script.")
+        text = next((b.text for b in resp.content if b.type == "text"), "{}")
+        return json.loads(text)
 
 
 brain = Brain()

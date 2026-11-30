@@ -7,7 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from . import config, store
 from .brain import brain
-from .tools import finance, gcal, mail, pc, phone
+from .tools import affiliate, finance, gcal, mail, pc, phone
 
 log = logging.getLogger("lyra.scheduler")
 sched = BackgroundScheduler()
@@ -112,6 +112,21 @@ def remind_events() -> None:
     store.save("reminded_events", state)
 
 
+# --- Affiliate link check ---------------------------------------------------
+def check_affiliate_links() -> dict:
+    try:
+        result = affiliate.check_links()
+    except Exception as e:
+        log.warning("affiliate link check failed: %s", e)
+        return {"error": str(e)}
+    bad = result.get("newly_broken", [])
+    if bad:
+        names = ", ".join(bad[:3]) + (f" and {len(bad) - 3} more" if len(bad) > 3 else "")
+        push_alert(f"Affiliate link problem: {names} may be dead or out of stock. Swap the link before "
+                   "posting more videos for it.", "warn")
+    return result
+
+
 def start() -> None:
     hh, mm = config.DAILY_REPORT_TIME.split(":")
     sched.add_job(run_daily_report, "cron", hour=int(hh), minute=int(mm), id="daily_report",
@@ -120,6 +135,10 @@ def start() -> None:
                   max_instances=1, coalesce=True)
     sched.add_job(remind_events, "interval", minutes=1, id="event_reminders",
                   max_instances=1, coalesce=True)
+    if config.LINK_CHECK_TIME:
+        lh, lm = config.LINK_CHECK_TIME.split(":")
+        sched.add_job(check_affiliate_links, "cron", hour=int(lh), minute=int(lm), id="affiliate_links",
+                      misfire_grace_time=6 * 3600, coalesce=True)
     sched.start()
     log.info("Scheduler started: report at %s, watcher every %s min",
              config.DAILY_REPORT_TIME, config.WATCH_INTERVAL_MIN)

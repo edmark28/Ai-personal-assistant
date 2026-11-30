@@ -3,7 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from . import finance, gcal, location, mail, memory, music, news, pc, phone, social, tasks, weather
+from . import affiliate, content, finance, gcal, location, mail, memory, music, news, pc, phone, social, tasks, weather
 
 
 @dataclass
@@ -29,6 +29,7 @@ class Tool:
 S = {"type": "string"}
 I = {"type": "integer"}
 B = {"type": "boolean"}
+N = {"type": "number"}
 
 TOOLS: list[Tool] = [
     Tool("get_location", "The user's current location (city, region, country, coordinates).",
@@ -95,6 +96,61 @@ TOOLS: list[Tool] = [
          {"message": S, "urgent": {**B, "description": "true bypasses quiet hours; only for real emergencies"}},
          phone.call_me, ("message",)),
     Tool("text_me", "Send the user an SMS.", {"message": S}, phone.text_me, ("message",)),
+    # --- Creator: TikTok Shop affiliate catalog ---
+    Tool("affiliate_products", "The user's TikTok Shop affiliate products: link, niche, price, commission rate, "
+         "link health and total commission earned per product.",
+         {"niche": {**S, "description": "gadgets, car accessories or men's skincare (optional)"},
+          "include_inactive": B},
+         lambda niche="", include_inactive=False: affiliate.list_products(niche, include_inactive)),
+    Tool("affiliate_add_product", "Add a product the user promotes. commission_rate is a percent (e.g. 12).",
+         {"name": S, "link": {**S, "description": "TikTok Shop affiliate / product link"},
+          "niche": {**S, "description": "gadgets, car accessories or men's skincare"},
+          "price": N, "commission_rate": N, "notes": {**S, "description": "selling points, specs, variants"}},
+         affiliate.add_product, ("name",)),
+    Tool("affiliate_update_product", "Change a product (found by id or name). Set active=false to stop "
+         "promoting it.",
+         {"product": S, "name": S, "link": S, "niche": S, "price": N, "commission_rate": N, "notes": S,
+          "active": B},
+         affiliate.update_product, ("product",)),
+    Tool("affiliate_log_earning", "Record affiliate commission the user earned. Also counts as income in finances.",
+         {"commission": {**N, "description": "commission amount earned"},
+          "product": {**S, "description": "product name or id, if known"},
+          "orders": I, "gmv": {**N, "description": "sales value of the orders, if known"},
+          "on": {**S, "description": "YYYY-MM-DD, default today"}},
+         affiliate.log_earning, ("commission",)),
+    Tool("affiliate_summary", "Affiliate commission for a month (YYYY-MM, default this month): total, orders, "
+         "sales, change vs last month, top products, earnings by niche, link problems.",
+         {"month": S}, lambda month="": affiliate.summary(month)),
+    Tool("affiliate_import", "Import TikTok Shop affiliate CSV exports saved in data/tiktok_affiliate/. "
+         "Duplicates are skipped automatically.", {}, affiliate.import_folder),
+    Tool("affiliate_check_links", "Visit affiliate links to find dead or unavailable products. Slow: one "
+         "product or all active ones.", {"product": {**S, "description": "optional: just this product"}},
+         lambda product="": affiliate.check_links(product)),
+    # --- Creator: content pipeline ---
+    Tool("content_new_idea", "Save a TikTok video idea to the pipeline, optionally tied to an affiliate product.",
+         {"idea": S, "product": {**S, "description": "product name or id from the catalog"},
+          "niche": S, "angle": {**S, "description": "optional angle, e.g. 'unboxing', 'vs expensive brand'"}},
+         content.new_idea, ("idea",)),
+    Tool("content_write_script", "Write the hooks, script, shot list, caption, hashtags and disclosure for a "
+         "pipeline item. Takes 20-60 seconds.",
+         {"item": {**S, "description": "content id or words from the idea"},
+          "length_sec": {**I, "description": "video length, default 30"},
+          "style": {**S, "description": "optional style notes, e.g. 'funny', 'POV', 'comparison'"}},
+         content.write_script, ("item",)),
+    Tool("content_schedule", "Book filming and/or posting time for a video (calendar events, or to-dos if "
+         "the calendar isn't linked). Times are ISO local, e.g. 2026-12-02T14:00.",
+         {"item": S, "film_at": S, "post_at": S, "film_minutes": I}, content.schedule, ("item",)),
+    Tool("content_set_stage", "Move a video to a stage: idea, scripted, filmed, edited, posted.",
+         {"item": S, "stage": {"type": "string", "enum": list(content.STAGES)},
+          "video_url": {**S, "description": "TikTok link once posted"}},
+         content.set_stage, ("item", "stage")),
+    Tool("content_pipeline", "All videos in the pipeline, grouped by stage (no full scripts).",
+         {"stage": S, "include_posted": B},
+         lambda stage="", include_posted=False: content.pipeline(stage, include_posted)),
+    Tool("content_get", "Full details of one video: hooks, script, shots, caption, hashtags, schedule.",
+         {"item": S}, content.get_item, ("item",)),
+    Tool("content_delete", "Delete a video from the pipeline by id. Confirm first.",
+         {"item_id": S}, content.delete_item, ("item_id",)),
     Tool("remember", "Save a lasting fact about the user (preferences, people, routines, goals).",
          {"fact": S}, memory.remember, ("fact",)),
     Tool("forget", "Remove remembered facts containing this text.", {"text": S}, memory.forget, ("text",)),

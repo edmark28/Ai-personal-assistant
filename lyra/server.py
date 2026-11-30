@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from . import config, scheduler, store, voice
 from .brain import brain
-from .tools import finance, gcal, location, mail, music, news, pc, social, tasks, weather
+from .tools import affiliate, content, finance, gcal, location, mail, music, news, pc, social, tasks, weather
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("lyra")
@@ -99,6 +99,7 @@ async def hud():
         "finance": finance.summary,
         "tiktok": social.tiktok_overview,
         "calendar": gcal.upcoming,
+        "affiliate": affiliate.summary,
     }
     results = await asyncio.gather(*(asyncio.to_thread(_safe, f) for f in jobs.values()))
     data = dict(zip(jobs, results))
@@ -144,3 +145,98 @@ async def spotify_control(body: SpotifyIn):
 @app.post("/api/tasks/{task_id}/done")
 def task_done(task_id: str):
     return {"result": tasks.complete_task(task_id)}
+
+
+# --- Creator Studio: affiliate catalog + content pipeline -------------------------
+class ProductIn(BaseModel):
+    name: str
+    link: str = ""
+    niche: str = ""
+    price: float = 0
+    commission_rate: float = 0
+    notes: str = ""
+
+
+class IdeaIn(BaseModel):
+    idea: str
+    product: str = ""
+    niche: str = ""
+    angle: str = ""
+
+
+class StageIn(BaseModel):
+    stage: str
+    video_url: str = ""
+
+
+class ScriptIn(BaseModel):
+    length_sec: int = 30
+    style: str = ""
+
+
+class CsvIn(BaseModel):
+    filename: str = "upload.csv"
+    text: str
+
+
+def _err(result, status: int = 404):
+    return JSONResponse({"error": result}, status_code=status) if isinstance(result, str) else result
+
+
+@app.get("/api/creator")
+def creator():
+    return {"summary": affiliate.summary(), "products": affiliate.list_products(include_inactive=True),
+            "pipeline": content.pipeline(include_posted=True), "currency": config.CURRENCY,
+            "language": config.CONTENT_LANGUAGE}
+
+
+@app.post("/api/products")
+def product_add(body: ProductIn):
+    return affiliate.add_product(**body.model_dump())
+
+
+@app.post("/api/products/{product_id}/active")
+def product_toggle(product_id: str):
+    p = affiliate.find_product(product_id)
+    if not p:
+        return _err("No such product.")
+    return affiliate.update_product(product_id, active=not p.get("active", True))
+
+
+@app.post("/api/products/check")
+async def products_check():
+    return await asyncio.to_thread(scheduler.check_affiliate_links)
+
+
+@app.post("/api/affiliate/import")
+def affiliate_import(body: CsvIn):
+    return affiliate.import_csv_text(body.text, body.filename)
+
+
+@app.post("/api/content")
+def content_add(body: IdeaIn):
+    return content.new_idea(**body.model_dump())
+
+
+@app.get("/api/content/{item_id}")
+def content_get(item_id: str):
+    return _err(content.get_item(item_id))
+
+
+@app.post("/api/content/{item_id}/script")
+async def content_script(item_id: str, body: ScriptIn):
+    try:
+        return _err(await asyncio.to_thread(content.write_script, item_id, body.length_sec, body.style))
+    except Exception as e:
+        log.exception("script writing failed")
+        return JSONResponse({"error": f"Couldn't write the script: {str(e)[:200]}"}, status_code=500)
+
+
+@app.post("/api/content/{item_id}/stage")
+def content_stage(item_id: str, body: StageIn):
+    return _err(content.set_stage(item_id, body.stage, body.video_url), 400)
+
+
+@app.delete("/api/content/{item_id}")
+def content_delete(item_id: str):
+    return {"result": content.delete_item(item_id)}

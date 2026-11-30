@@ -207,7 +207,8 @@
   $("pttBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); pttDown(); });
   window.addEventListener("pointerup", pttUp);
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && !e.repeat && document.activeElement !== $("chatInput")) { e.preventDefault(); pttDown(); }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+    if (e.code === "Space" && !e.repeat && !typing && $("studio").hidden) { e.preventDefault(); pttDown(); }
     if (e.code === "Escape") stopSpeaking();
   });
   window.addEventListener("keyup", (e) => { if (e.code === "Space" && ptt) { e.preventDefault(); pttUp(); } });
@@ -507,6 +508,17 @@
     setTimeout(refreshMusic, 400);
   }));
 
+  function renderAffiliate(a) {
+    const el = $("affStrip");
+    if (!a || a.error || !a.configured) {
+      el.innerHTML = a && !a.error ? `Affiliate tracker: add your TikTok Shop products in <b>Creator Studio</b>` : ""; return;
+    }
+    const ch = a.change_pct == null ? "" : ` <span class="delta ${a.change_pct >= 0 ? "up" : "down"}">${a.change_pct >= 0 ? "▲" : "▼"} ${Math.abs(a.change_pct)}%</span>`;
+    const bad = a.link_issues?.length ? `<span class="warn">⚠ ${a.link_issues.length} link${a.link_issues.length > 1 ? "s" : ""}</span>` : "";
+    el.innerHTML = `Affiliate this month: <b>${money(a.currency, a.commission)}</b>${ch} · ${a.orders} orders${bad}`;
+  }
+  $("affStrip").addEventListener("click", () => window.LyraStudio?.open("earnings"));
+
   let latestReport = null;
   function renderReport(r) { latestReport = r; }
 
@@ -516,6 +528,7 @@
       $("dotNet").className = "dot on";
       renderLocation(d.location); renderWeather(d.weather); renderMail(d.mail); renderTasks(d.tasks);
       renderFinance(d.finance); renderSocial(d.tiktok); renderCalendar(d.calendar); renderNews(d.news); renderAlerts(d.alerts); renderReport(d.report);
+      renderAffiliate(d.affiliate);
     } catch { $("dotNet").className = "dot err"; }
   }
 
@@ -613,5 +626,6 @@
     addMsg("ai", greet); speak(greet);
   };
 
+  window.lyraRefreshHud = refreshHud;
   boot();
 })();
