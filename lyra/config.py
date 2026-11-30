@@ -74,6 +74,8 @@ TIKTOK_REDIRECT_URI = env("TIKTOK_REDIRECT_URI")
 CONTENT_LANGUAGE = env("CONTENT_LANGUAGE", "English")  # e.g. Taglish, Filipino, English
 AFFILIATE_TO_FINANCE = env("AFFILIATE_TO_FINANCE", "true").lower() == "true"  # commission counts as income
 LINK_CHECK_TIME = env("LINK_CHECK_TIME", "09:00")  # daily affiliate link check; empty to turn off
+WEEKLY_REPORT_DAY = env("WEEKLY_REPORT_DAY", "mon")  # mon..sun
+WEEKLY_REPORT_TIME = env("WEEKLY_REPORT_TIME", "08:00")  # weekly hooks & products report; empty to turn off
 
 # --- Spotify --------------------------------------------------------------
 SPOTIFY_CLIENT_ID = env("SPOTIFY_CLIENT_ID")

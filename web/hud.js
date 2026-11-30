@@ -627,5 +627,6 @@
   };
 
   window.lyraRefreshHud = refreshHud;
+  window.lyraSpeak = (text) => { addMsg("ai", text); speak(text); };
   boot();
 })();

@@ -3,7 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from . import affiliate, content, finance, gcal, location, mail, memory, music, news, pc, phone, social, tasks, weather
+from . import affiliate, content, finance, report, gcal, location, mail, memory, music, news, pc, phone, social, tasks, weather
 
 
 @dataclass
@@ -140,9 +140,11 @@ TOOLS: list[Tool] = [
     Tool("content_schedule", "Book filming and/or posting time for a video (calendar events, or to-dos if "
          "the calendar isn't linked). Times are ISO local, e.g. 2026-12-02T14:00.",
          {"item": S, "film_at": S, "post_at": S, "film_minutes": I}, content.schedule, ("item",)),
-    Tool("content_set_stage", "Move a video to a stage: idea, scripted, filmed, edited, posted.",
+    Tool("content_set_stage", "Move a video to a stage: idea, scripted, filmed, edited, posted. When posted, "
+         "ask for the TikTok link and which hook they used, so the weekly report can track them.",
          {"item": S, "stage": {"type": "string", "enum": list(content.STAGES)},
-          "video_url": {**S, "description": "TikTok link once posted"}},
+          "video_url": {**S, "description": "TikTok link once posted"},
+          "hook": {**S, "description": "hook actually used: 1, 2 or 3 (Lyra's hooks) or the exact words"}},
          content.set_stage, ("item", "stage")),
     Tool("content_pipeline", "All videos in the pipeline, grouped by stage (no full scripts).",
          {"stage": S, "include_posted": B},
@@ -151,6 +153,11 @@ TOOLS: list[Tool] = [
          {"item": S}, content.get_item, ("item",)),
     Tool("content_delete", "Delete a video from the pipeline by id. Confirm first.",
          {"item_id": S}, content.delete_item, ("item_id",)),
+    Tool("weekly_report", "Weekly TikTok performance report: which hooks, products and niches worked over the "
+         "last 7 days, vs the week before, with takeaways and next week's ideas. Uses the saved report unless "
+         "refresh=true or it's over a week old. Fresh reports take up to a minute.",
+         {"refresh": B, "days": {**I, "description": "window length in days, default 7"}},
+         lambda refresh=False, days=7: report.weekly_report(refresh, days)),
     Tool("remember", "Save a lasting fact about the user (preferences, people, routines, goals).",
          {"fact": S}, memory.remember, ("fact",)),
     Tool("forget", "Remove remembered facts containing this text.", {"text": S}, memory.forget, ("text",)),

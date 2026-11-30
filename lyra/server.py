@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from . import config, scheduler, store, voice
 from .brain import brain
-from .tools import affiliate, content, finance, gcal, location, mail, music, news, pc, social, tasks, weather
+from .tools import affiliate, content, finance, report, gcal, location, mail, music, news, pc, social, tasks, weather
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("lyra")
@@ -167,6 +167,7 @@ class IdeaIn(BaseModel):
 class StageIn(BaseModel):
     stage: str
     video_url: str = ""
+    hook: str = ""
 
 
 class ScriptIn(BaseModel):
@@ -234,9 +235,19 @@ async def content_script(item_id: str, body: ScriptIn):
 
 @app.post("/api/content/{item_id}/stage")
 def content_stage(item_id: str, body: StageIn):
-    return _err(content.set_stage(item_id, body.stage, body.video_url), 400)
+    return _err(content.set_stage(item_id, body.stage, body.video_url, body.hook), 400)
 
 
 @app.delete("/api/content/{item_id}")
 def content_delete(item_id: str):
     return {"result": content.delete_item(item_id)}
+
+
+@app.get("/api/weekly")
+def weekly_get():
+    return report.latest() or {}
+
+
+@app.post("/api/weekly")
+async def weekly_new():
+    return await asyncio.to_thread(scheduler.run_weekly_report)

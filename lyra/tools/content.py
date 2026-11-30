@@ -4,6 +4,7 @@ Each video lives in data/content.json. Lyra writes the hooks, script, shot list,
 disclosure for a video (with the affiliate product's details), books filming and posting time on your
 Google Calendar (or adds to-dos if the calendar isn't linked), and tracks where every video stands.
 """
+import re
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -82,7 +83,7 @@ def new_idea(idea: str, product: str = "", niche: str = "", angle: str = "") -> 
         "niche": affiliate.normalize_niche(niche) or (p or {}).get("niche", ""),
         "stage": "idea", "created": time.strftime("%Y-%m-%d %H:%M"), "created_ts": time.time(),
         "updated": "", "film_at": "", "post_at": "", "video_url": "", "posted": "",
-        "hooks": [], "script": "", "shots": [], "onscreen_text": [], "caption": "", "hashtags": [],
+        "hooks": [], "hook_used": "", "video_id": "", "script": "", "shots": [], "onscreen_text": [], "caption": "", "hashtags": [],
         "disclosure": "", "checklist": [], "calendar_ids": [], "task_ids": [],
     }
     _save(_items() + [item])
@@ -109,8 +110,9 @@ def write_script(item: str, length_sec: int = 30, style: str = "") -> dict | str
     guide = NICHE_GUIDE.get(niche, "")
     from ..brain import brain  # imported here: brain imports the tool registry
     result = brain.write_content(brief, guide + "\n\n" + GENERAL_RULES)
+    hooks = result.get("hooks") or []
     updated = _update(it["id"], **result, stage="scripted" if it["stage"] == "idea" else it["stage"],
-                      length_sec=length_sec)
+                      length_sec=length_sec, hook_used=hooks[0] if hooks else "")
     return {k: updated[k] for k in ("id", "idea", "stage", "hooks", "script", "caption", "hashtags",
                                     "disclosure", "checklist")}
 
@@ -153,14 +155,30 @@ def schedule(item: str, film_at: str = "", post_at: str = "", film_minutes: int 
             "note": "" if use_cal else "Google Calendar isn't linked, so I added to-dos instead."}
 
 
-def set_stage(item: str, stage: str, video_url: str = "") -> dict | str:
+def video_id_from_url(url: str) -> str:
+    """The numeric TikTok video id in a link like tiktok.com/@me/video/7312345678901234567."""
+    m = re.search(r"/(?:video|photo)/(\d{8,})", url or "")
+    return m.group(1) if m else ""
+
+
+def _pick_hook(it: dict, hook: str) -> str:
+    """hook may be 1, 2, 3 (which of Lyra's hooks) or the exact words used."""
+    hook = (hook or "").strip()
+    if hook.isdigit() and 1 <= int(hook) <= len(it.get("hooks") or []):
+        return it["hooks"][int(hook) - 1]
+    return hook
+
+
+def set_stage(item: str, stage: str, video_url: str = "", hook: str = "") -> dict | str:
     it = find_item(item)
     if not it:
         return f"No content item matching '{item}'."
     stage = stage.strip().lower()
     if stage not in STAGES:
         return f"Stage must be one of: {', '.join(STAGES)}."
-    extra = {"video_url": video_url} if video_url else {}
+    extra = {"video_url": video_url, "video_id": video_id_from_url(video_url)} if video_url else {}
+    if hook:
+        extra["hook_used"] = _pick_hook(it, hook)
     if stage == "posted":
         extra["posted"] = time.strftime("%Y-%m-%d")
         for tid in it["task_ids"]:  # close the matching to-dos
@@ -170,7 +188,10 @@ def set_stage(item: str, stage: str, video_url: str = "") -> dict | str:
             if t["id"] in it["task_ids"] and t["title"].startswith("Film"):
                 tasks.complete_task(t["id"])
     updated = _update(it["id"], stage=stage, **extra)
-    return {"id": updated["id"], "idea": updated["idea"], "stage": stage}
+    out = {"id": updated["id"], "idea": updated["idea"], "stage": stage}
+    if stage == "posted" and not updated.get("video_id"):
+        out["tip"] = "Give me the TikTok link so the weekly report can match this video's views and sales."
+    return out
 
 
 def get_item(item: str) -> dict | str:
@@ -199,6 +220,10 @@ def pipeline(stage: str = "", include_posted: bool = False) -> dict:
                                                         "posted", "video_url")}
                                 | {"has_script": bool(it.get("script"))})
     return {"counts": {s: len(v) for s, v in out.items()}, "stages": out}
+
+
+def posted_items() -> list[dict]:
+    return [it for it in _items() if it["stage"] == "posted"]
 
 
 def due_today() -> list[dict]:

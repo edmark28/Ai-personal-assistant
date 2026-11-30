@@ -41,7 +41,9 @@ which products and niches earn the most.
 caption and hashtags, book filming and posting time, and move videos through idea, scripted, filmed, \
 edited, posted. Scripts are long, so after writing one just read out the best hook and say the full \
 script is in Creator Studio on the HUD. When brainstorming ideas, look at their products and what's \
-already in the pipeline first. Use tools whenever they help; never \
+already in the pipeline first.
+- Weekly report: which hooks, products and niches performed, with takeaways and next week's ideas. Give the \
+headline and a short summary out loud; the full report is in Creator Studio under Insights. Use tools whenever they help; never \
 invent data a tool could give you. Before anything irreversible (sending email, deleting, calling someone \
 else) confirm first.
 
@@ -235,6 +237,50 @@ class Brain:
         )
         if resp.stop_reason == "refusal":
             raise RuntimeError("Claude declined to write this script.")
+        text = next((b.text for b in resp.content if b.type == "text"), "{}")
+        return json.loads(text)
+
+    def weekly_insights(self, data: dict) -> dict:
+        """Turn the weekly numbers into takeaways and next week's plan, as structured data."""
+        prompt = (
+            "You are a sharp TikTok Shop growth coach reviewing a creator's week. The creator is in gadgets, car "
+            "accessories and men's skincare. Below are their real numbers. Use only these numbers: never invent "
+            "or estimate a figure, and if the sample is small or data is missing, say so plainly instead of "
+            "overclaiming. Compare hooks by views, engagement rate and share rate, and look for the pattern "
+            "behind the winners (question, price shock, POV, problem, comparison, result...). Judge products by "
+            "commission, commission per 1,000 views and how much content they got. Write in "
+            f"{config.CONTENT_LANGUAGE}. Use the currency symbol {config.CURRENCY}.\n\n"
+            "Return:\n- headline: one sentence, the single most important takeaway.\n- spoken_summary: 3 to 5 "
+            "sentences to be read aloud: plain speech, no lists, no symbols or URLs, numbers said naturally.\n"
+            "- wins: up to 3 things that worked, each tied to a number.\n- flops: up to 3 things that didn't.\n"
+            "- hook_lessons: up to 3 patterns about hooks, each tied to a specific hook from the data.\n"
+            "- product_moves: up to 4 calls like 'Push X: ...', 'Test Y with a new angle: ...', 'Drop Z: ...'.\n"
+            "- next_week: exactly 3 video ideas, each with the idea, the product name from their catalog (or empty), "
+            "and a hook modelled on what worked.\n\n"
+            f"Data:\n{json.dumps(data, ensure_ascii=False)}\n\nWhat you know about the creator:\n{memory.as_text()}"
+        )
+        strings = {"type": "array", "items": {"type": "string"}}
+        idea = {"type": "object", "properties": {"idea": {"type": "string"}, "product": {"type": "string"},
+                                                 "hook": {"type": "string"}},
+                "required": ["idea", "product", "hook"], "additionalProperties": False}
+        resp = self.client.messages.create(
+            model=config.MODEL,
+            max_tokens=8000,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={
+                "effort": config.REPORT_EFFORT,
+                "format": {"type": "json_schema", "schema": {
+                    "type": "object",
+                    "properties": {"headline": {"type": "string"}, "spoken_summary": {"type": "string"},
+                                   "wins": strings, "flops": strings, "hook_lessons": strings,
+                                   "product_moves": strings, "next_week": {"type": "array", "items": idea}},
+                    "required": ["headline", "spoken_summary", "wins", "flops", "hook_lessons", "product_moves",
+                                 "next_week"],
+                    "additionalProperties": False}},
+            },
+        )
+        if resp.stop_reason == "refusal":
+            raise RuntimeError("Claude declined to analyse this report.")
         text = next((b.text for b in resp.content if b.type == "text"), "{}")
         return json.loads(text)
 

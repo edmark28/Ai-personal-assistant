@@ -7,7 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from . import config, store
 from .brain import brain
-from .tools import affiliate, finance, gcal, mail, pc, phone
+from .tools import affiliate, finance, report, gcal, mail, pc, phone
 
 log = logging.getLogger("lyra.scheduler")
 sched = BackgroundScheduler()
@@ -127,6 +127,18 @@ def check_affiliate_links() -> dict:
     return result
 
 
+# --- Weekly performance report ------------------------------------------------
+def run_weekly_report() -> dict:
+    try:
+        rep = report.generate()
+    except Exception as e:
+        log.warning("weekly report failed: %s", e)
+        return {"error": str(e)}
+    headline = (rep.get("insights") or {}).get("headline") or rep.get("error") or ""
+    push_alert(f"Your weekly TikTok report is ready. {headline}".strip(), "info")
+    return rep
+
+
 def start() -> None:
     hh, mm = config.DAILY_REPORT_TIME.split(":")
     sched.add_job(run_daily_report, "cron", hour=int(hh), minute=int(mm), id="daily_report",
@@ -139,6 +151,10 @@ def start() -> None:
         lh, lm = config.LINK_CHECK_TIME.split(":")
         sched.add_job(check_affiliate_links, "cron", hour=int(lh), minute=int(lm), id="affiliate_links",
                       misfire_grace_time=6 * 3600, coalesce=True)
+    if config.WEEKLY_REPORT_TIME:
+        wh, wm = config.WEEKLY_REPORT_TIME.split(":")
+        sched.add_job(run_weekly_report, "cron", day_of_week=config.WEEKLY_REPORT_DAY, hour=int(wh),
+                      minute=int(wm), id="weekly_report", misfire_grace_time=12 * 3600, coalesce=True)
     sched.start()
     log.info("Scheduler started: report at %s, watcher every %s min",
              config.DAILY_REPORT_TIME, config.WATCH_INTERVAL_MIN)

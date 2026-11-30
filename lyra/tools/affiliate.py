@@ -206,6 +206,7 @@ COLUMNS = {
              "order time", "settlement time", "paid time", "date"),
     "gmv": ("gmv", "payment amount", "order amount", "price", "sales amount", "amount"),
     "orders": ("quantity", "items sold", "orders", "qty"),
+    "video_id": ("content id", "video id", "content source id"),
 }
 
 
@@ -255,8 +256,10 @@ def import_csv_text(text: str, filename: str = "upload.csv") -> dict:
         p = find_product(name) if name else None
         if name and not p:
             unmatched.add(name)
+        video_id = re.sub(r"\D", "", row.get(cols["video_id"]) or "") if cols["video_id"] else ""
         new.append({
             "id": uuid.uuid4().hex[:8], "date": _date(row.get(cols["date"])) if cols["date"] else "",
+            "video_id": video_id,
             "product_id": p["id"] if p else "", "product": p["name"] if p else name,
             "orders": int(_num(row.get(cols["orders"]))) if cols["orders"] else 1,
             "gmv": _num(row.get(cols["gmv"])) if cols["gmv"] else 0.0, "commission": commission,
@@ -292,6 +295,11 @@ def import_folder() -> dict:
     return {"ok": all(r["ok"] for r in results), "files": results,
             "imported": sum(r.get("imported", 0) for r in results),
             "commission": round(sum(r.get("commission", 0) for r in results), 2)}
+
+
+def earnings_between(start: str, end: str) -> list[dict]:
+    """Earnings rows dated start <= date < end (YYYY-MM-DD)."""
+    return [e for e in _earnings() if start <= e["date"] < end]
 
 
 def summary(month: str = "") -> dict:

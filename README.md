@@ -29,6 +29,7 @@ daily briefing, and she **phones you** when something important comes up.
 | 📱 TikTok | Followers (with daily change), likes, and views/likes/comments/shares on recent videos. |
 | 🛒 Affiliate tracker | Your TikTok Shop product catalog (link, niche, price, commission %), commission logged by voice or imported from TikTok's CSV export, earnings by product and niche, month-over-month change, and a daily check for dead or unavailable product links. Commission also shows up as income in Finance. |
 | 🎬 Content pipeline | "Lyra, new video idea: ₱1,899 dash cam vs an ₱8,000 one." She writes three hooks, the script with timestamps, a shot list, on-screen text, the caption with hashtags and an affiliate disclosure, plus niche-specific checks (no medical claims for skincare, no filming while driving for car accessories). She books filming and posting time on your calendar and tracks each video from idea to posted. |
+| 📈 Weekly report | Every Monday, a look back at the last 7 days compared with the week before: views, engagement, shares and commission for each video. It ranks the **hooks** you used and the **products** you promoted (including commission per 1,000 views), lists products that got no video, and lists videos stuck in the pipeline. Claude writes the wins, flops, hook lessons, what to do with each product, and three video ideas for next week, which you can add to the pipeline in one click. |
 | 📋 Daily briefing | Generated every morning at `DAILY_REPORT_TIME`. Shown in the HUD, readable aloud, and optionally delivered by phone call. |
 | 📞 Calls you | Every 10 min she checks for important email (Claude triage plus your VIP senders/keywords), PC trouble and budget overruns. Truly important items get a **phone call** through Twilio. Quiet hours and a cooldown prevent spam. |
 
@@ -116,6 +117,12 @@ to Lyra.
 4. Link checks run daily at `LINK_CHECK_TIME`. TikTok sometimes blocks automated visitors, so some links can show
    "unknown". Only "broken" and "maybe unavailable" raise an alert.
 
+**Weekly report:** for the best results, link TikTok (above). When you mark a video as posted, paste its TikTok link and
+pick the hook you used; this connects the video's stats to its hook and product. If your TikTok affiliate CSV has a
+*Content ID* column, sales are credited to the exact video; otherwise they're counted per product. The report runs at
+`WEEKLY_REPORT_DAY` / `WEEKLY_REPORT_TIME`, or open *Creator studio → Insights → Generate report*, or ask "Lyra, how did my
+week go?".
+
 Writing a script uses one Claude call (about 20 to 60 seconds). Lyra never makes up prices, discounts, stock or reviews;
 check every script before you post.
 
@@ -146,6 +153,8 @@ she starts, so after editing it run `scripts\stop_lyra.bat` and start her again.
 - "Lyra, what's in my content pipeline?" / "Mark the earbuds video as posted."
 - "Lyra, how much commission did I make this month? Which product is winning?"
 - "Lyra, give me five video ideas for my car accessories." / "Check my affiliate links."
+- "Lyra, mark the dash cam video as posted, I used hook two, here's the link…"
+- "Lyra, how did my week go? Which hooks worked?" / "Add your first idea for next week to the pipeline."
 - "Lyra, remember that my sister's birthday is March 3."
 - "Lyra, call me in case anything urgent comes up." (She does this automatically too.)
 
@@ -158,7 +167,8 @@ lyra/scheduler.py       daily briefing + important-matters watcher (calls you)
 lyra/server.py          FastAPI backend for the HUD
 lyra/voice.py           text-to-speech (Edge neural / ElevenLabs / browser)
 lyra/tools/             mail, calendar (gcal), music (Spotify), weather, location, news, tasks, finance, pc, social, phone, memory,
-                        affiliate (TikTok Shop catalog, earnings, link checks), content (video pipeline + scripts)
+                        affiliate (TikTok Shop catalog, earnings, link checks), content (video pipeline + scripts),
+                        report (weekly hooks & products performance)
 web/                    the HUD (index.html, hud.css, hud.js, studio.js for Creator Studio)
 tests/                  pytest tests (pip install pytest, then: python -m pytest tests)
 data/                   your local data (gitignored)

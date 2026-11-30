@@ -179,6 +179,7 @@
         <button data-tab="pipeline" class="on">Pipeline</button>
         <button data-tab="products">Products</button>
         <button data-tab="earnings">Earnings</button>
+        <button data-tab="insights">Insights</button>
         <button id="studioClose" class="st-close" title="Close (Esc)">✕</button>
       </nav>
 
@@ -220,6 +221,15 @@
           <div><label>Top products</label><div id="earnTop" class="cats"></div></div>
           <div><label>By niche</label><div id="earnNiche" class="cats"></div></div>
         </div>
+      </section>
+
+      <section data-pane="insights" hidden>
+        <div class="st-actions">
+          <button id="weeklyNew" class="btn-line">Generate report</button>
+          <button id="weeklySpeak" class="btn-line" hidden>Read it to me</button>
+          <span id="weeklyMeta" class="muted small"></span>
+        </div>
+        <div id="weekly"></div>
       </section>
     </div>
   </aside>

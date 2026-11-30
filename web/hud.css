@@ -311,13 +311,33 @@ body[data-state="speaking"] .state { color: var(--pink); text-shadow: 0 0 12px v
 .earn-grid .cat { grid-template-columns: minmax(90px, 1.4fr) 1fr 80px; }
 .earn-grid .cat span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* Weekly insights */
+.wk-head { font: 700 20px var(--body); color: #fff; margin: 4px 0 12px; }
+.wk-kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
+.wk-kpis > div { border: 1px solid var(--line); padding: 8px 10px; border-radius: var(--radius); }
+.wk-kpis b { display: block; font-size: 18px; color: #fff; }
+.wk-kpis .delta { font: 600 11px var(--mono); }
+.wk-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.wk-cols ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; font-size: 14px; }
+.wk-cols .block { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.wk-cols .win { border-color: rgba(77,255,180,.35); } .wk-cols .flop { border-color: rgba(255,90,106,.35); }
+.wk-ideas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }
+.wk-ideas > div { border: 1px solid var(--line); border-left: 2px solid var(--violet); padding: 10px; border-radius: 2px; }
+.wk-ideas b { font: 600 15px var(--body); display: block; }
+.wk-ideas em { display: block; color: var(--amber); font-style: normal; font-size: 13px; margin: 4px 0 8px; }
+.wk-notes { color: var(--muted); font-size: 12px; margin: 10px 0 0; padding-left: 18px; }
+.st-table td.num, .st-table th.num { text-align: right; white-space: nowrap; }
+.st-table td.hook { max-width: 340px; }
+
 @media (max-width: 900px) {
+  .wk-kpis { grid-template-columns: repeat(2, 1fr); }
+  .wk-cols, .wk-ideas { grid-template-columns: 1fr; }
   .st-form.grid { grid-template-columns: 1fr 1fr; }
   .board { grid-template-columns: repeat(5, 200px); }
   .earn-stats { grid-template-columns: 1fr 1fr; }
   .earn-grid, .two { grid-template-columns: 1fr; }
   .st-table { overflow-x: auto; }
-  .st-tabs button { padding: 8px 6px; letter-spacing: .12em; }
+  .st-tabs button { padding: 8px 5px; letter-spacing: .04em; font-size: 10px; }
 }
 
 /* Schedule timeline */
