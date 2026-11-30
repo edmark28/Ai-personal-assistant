@@ -98,7 +98,21 @@ if not problems:
     print(f"{WARN} If Lyra still errors when you talk to her, check you have credit:\n"
           "         https://platform.claude.com -> Billing.")
 
-# --- 5. Is an old copy still running? ---------------------------------------
+# --- 5. Phone access ---------------------------------------------------------
+if config.PHONE_ACCESS:
+    from lyra import access  # noqa: E402
+
+    if len(config.LYRA_PASSWORD) < access.MIN_PASSWORD:
+        fail("PHONE_ACCESS is on but LYRA_PASSWORD is missing or shorter than 8 characters.",
+             "Set LYRA_PASSWORD in .env. Until then your phone can't log in.")
+    elif config.HOST in ("127.0.0.1", "localhost"):
+        fail("PHONE_ACCESS is on but HOST only allows this PC.", "Delete the HOST line from .env.")
+    else:
+        urls = access.phone_urls()
+        print(f"{OK} Phone access is on. On your phone open: {urls[0] if urls else '(no home network found)'}")
+        print("         If it doesn't load, right-click scripts\\allow_phone_access.bat -> Run as administrator.")
+
+# --- 6. Is an old copy still running? ---------------------------------------
 import socket  # noqa: E402
 
 with socket.socket() as s:

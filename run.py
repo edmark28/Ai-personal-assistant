@@ -105,7 +105,13 @@ def main() -> None:
                 open_hud(url)
         threading.Thread(target=open_when_ready, daemon=True).start()
 
-    print(f"\n  {config.ASSISTANT_NAME} is waking up at {url}\n")
+    print(f"\n  {config.ASSISTANT_NAME} is waking up at {url}")
+    if config.PHONE_ACCESS:
+        from lyra import access
+        enabled, reason = access.phone_status()
+        phone = access.phone_urls()
+        print(f"  On your phone (same Wi-Fi): {phone[0]}" if enabled and phone else f"  Phone access: {reason}")
+    print()
     uvicorn.run("lyra.server:app", host=config.HOST, port=config.PORT, log_level="warning")
 
 

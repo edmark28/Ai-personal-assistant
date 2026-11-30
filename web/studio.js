@@ -5,6 +5,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const json = async (path, opts = {}) => {
     const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+    if (r.status === 401) { location.href = "/login"; throw new Error("Please log in."); }
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body.error || `${path} ${r.status}`);
     return body;

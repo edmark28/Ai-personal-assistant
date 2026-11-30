@@ -132,6 +132,25 @@ check every script before you post.
 **A different voice:** try `EDGE_VOICE=en-US-JennyNeural`, `en-GB-SoniaNeural`, `en-AU-NatashaNeural` or
 `en-PH-RosaNeural`. For the most lifelike option, set `TTS_ENGINE=elevenlabs` and add an ElevenLabs key.
 
+## Use Lyra on your phone
+
+Lyra still runs on your PC, and your phone opens her over your home Wi-Fi.
+1. In `.env`, set `PHONE_ACCESS=true` and `LYRA_PASSWORD=` a password of at least 8 characters. Restart Lyra.
+2. Click **Phone** on the HUD and scan the QR code with your phone (or open the address it shows). Log in with
+   `LYRA_PASSWORD`.
+3. Add her to your home screen: in Chrome, menu ⋮ → *Add to Home screen*; in Safari, share ↑ → *Add to Home Screen*.
+4. If the page doesn't load on your phone, Windows Firewall is blocking it. Right-click `scripts\allow_phone_access.bat` →
+   *Run as administrator* once. Also make sure Windows calls your Wi-Fi a *Private* network.
+
+How it's protected: the PC itself never needs the password. Every other device must log in, and stays logged in for 30
+days. Five wrong passwords lock that device out for 15 minutes, and changing `LYRA_PASSWORD` logs every phone out.
+With `PHONE_ACCESS=false` (the default), other devices get nothing at all. Phone access works on your home network only.
+Don't forward the port on your router: the connection isn't encrypted (plain `http`).
+
+On the phone you type instead of talking. Phone browsers only allow the microphone on encrypted (HTTPS) pages, so use
+your keyboard's 🎤 dictation button. Lyra still speaks her replies out loud. Everything else works: chat, Creator
+Studio, the weekly report and your daily briefing. Spotify buttons control the music on your PC.
+
 ## Something not working?
 
 Double-click **`scripts\check_setup.bat`** (or run `python scripts/check_setup.py`). It checks your `.env`, tests your
@@ -165,6 +184,7 @@ run.py                  start everything
 lyra/brain.py           Claude persona + tool loop, daily report, email triage
 lyra/scheduler.py       daily briefing + important-matters watcher (calls you)
 lyra/server.py          FastAPI backend for the HUD
+lyra/access.py          phone access: password login and sessions
 lyra/voice.py           text-to-speech (Edge neural / ElevenLabs / browser)
 lyra/tools/             mail, calendar (gcal), music (Spotify), weather, location, news, tasks, finance, pc, social, phone, memory,
                         affiliate (TikTok Shop catalog, earnings, link checks), content (video pipeline + scripts),
@@ -179,9 +199,11 @@ data/                   your local data (gitignored)
 - Everything runs on your own PC. Your data stays in `data/` and is gitignored, as is `.env`.
 - Conversations go to the Claude API. Chrome/Edge speech recognition sends your audio to Google/Microsoft.
   The Edge voice sends Lyra's replies to Microsoft for synthesis.
-- The server listens only on `127.0.0.1`. Don't expose it to the internet without adding authentication.
+- The server listens only on `127.0.0.1` unless you turn on phone access. Then it also listens on your home network,
+  behind `LYRA_PASSWORD`. Never expose it to the internet.
 
 ## Ideas for next steps
 
 More social networks (YouTube and Instagram have official APIs), smart-home
-control (Home Assistant), offline speech with Whisper, a desktop tray app, and a phone PWA.
+control (Home Assistant), offline speech with Whisper, a desktop tray app, and HTTPS (for example
+through Tailscale) so the phone can use voice and work away from home.

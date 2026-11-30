@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#03070d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
   <title>LYRA HUD</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -116,6 +122,8 @@
           <label class="switch"><input type="checkbox" id="wakeToggle" checked><span></span>Wake word</label>
           <button id="briefBtn" class="btn-line">Daily briefing</button>
           <button id="studioBtn" class="btn-line">Creator studio</button>
+          <button id="phoneBtn" class="btn-line">Phone</button>
+          <button id="logoutBtn" class="btn-line" hidden>Log out</button>
           <button id="muteBtn" class="btn-line">Mute voice</button>
         </div>
       </div>
@@ -168,6 +176,15 @@
         <button id="briefNew" class="btn-line">Generate new</button>
         <button id="briefClose" class="btn-line">Close</button>
       </div>
+    </div>
+  </aside>
+
+  <!-- Phone setup (shown on the PC): QR code to open Lyra on your phone -->
+  <aside id="phone" class="briefing" hidden>
+    <div class="briefing-card panel phone-card">
+      <h2><span>◆</span>Use on your phone</h2>
+      <div id="phoneBody" class="muted">Checking…</div>
+      <div class="toggles"><button id="phoneClose" class="btn-line">Close</button></div>
     </div>
   </aside>
 

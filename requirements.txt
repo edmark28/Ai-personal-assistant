@@ -11,3 +11,4 @@ twilio>=9.0
 spotipy>=2.25
 google-api-python-client>=2.150
 google-auth-oauthlib>=1.2
+qrcode>=8.0

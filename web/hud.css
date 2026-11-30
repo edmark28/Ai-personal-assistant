@@ -375,13 +375,36 @@ body[data-state="speaking"] .state { color: var(--pink); text-shadow: 0 0 12px v
 .mus-ctrl button.liked svg { fill: var(--pink); }
 .music.off .mus-ctrl { opacity: .35; pointer-events: none; }
 
+/* Phone setup + login */
+.phone-card { width: min(520px, 100%); }
+.qr { width: 220px; height: 220px; margin: 0 auto 14px; background: #fff; padding: 8px; border-radius: var(--radius); }
+.qr svg { width: 100%; height: 100%; display: block; }
+.steps { line-height: 1.6; padding-left: 20px; color: var(--text); }
+.steps .url { color: var(--cyan); word-break: break-all; }
+.phone-card code { color: var(--cyan-soft); font-family: var(--mono); font-size: 12px; }
+.login { position: relative; min-height: 100vh; padding: 24px 16px; }
+.login input { width: min(300px, 80vw); margin-top: 10px; background: rgba(0,0,0,.4); color: var(--text); border: 1px solid var(--line-strong);
+  padding: 12px 14px; font: 500 17px var(--body); border-radius: var(--radius); outline: none; text-align: center; }
+.login input:focus { border-color: var(--cyan); box-shadow: var(--glow); }
+.login-msg { color: var(--red); min-height: 20px; margin: 4px 0 0; }
+body.no-mic .ptt, body.no-mic .switch { display: none; }
+.bottombar { padding-bottom: env(safe-area-inset-bottom); }
+
 /* Responsive */
 @media (max-width: 1150px) {
   .hud { grid-template-columns: 1fr 1fr; }
   .core { grid-column: 1 / -1; order: -1; }
 }
 @media (max-width: 720px) {
-  .hud { grid-template-columns: 1fr; padding: 12px 16px 120px; }
+  .hud { grid-template-columns: 1fr; padding: 12px 16px calc(120px + env(safe-area-inset-bottom)); }
+  /* One column, most useful first: chat, TikTok + affiliate, to-dos, schedule, mail, money, weather, PC */
+  .col { display: contents; }
+  #pSocial { order: 1; } #pTasks { order: 2; } #pCalendar { order: 3; } #pMail { order: 4; }
+  #pFinance { order: 5; } #pWeather { order: 6; } #pSystem { order: 7; }
+  .orb-wrap { aspect-ratio: auto; height: 250px; }
+  .music.off { display: none; }
+  .transcript { max-height: 45vh; }
+  .chat-row input { font-size: 16px; } /* stops iPhones zooming in on the text box */
   .topbar { grid-template-columns: 1fr auto; padding: 12px 16px; }
   .top-right { display: none; }
   .clock-time { font-size: 22px; }

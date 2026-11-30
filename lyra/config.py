@@ -33,7 +33,12 @@ CHAT_EFFORT = env("CHAT_EFFORT", "low")      # low keeps voice replies snappy
 REPORT_EFFORT = env("REPORT_EFFORT", "medium")
 
 # --- Server ---------------------------------------------------------------
+# Phone access: other devices on your Wi-Fi can use Lyra after logging in with LYRA_PASSWORD.
+PHONE_ACCESS = env("PHONE_ACCESS", "false").lower() == "true"
+LYRA_PASSWORD = env("LYRA_PASSWORD")
 HOST = env("HOST", "127.0.0.1")
+if PHONE_ACCESS and HOST in ("127.0.0.1", "localhost", ""):
+    HOST = "0.0.0.0"  # listen on the home network too
 PORT = int(env("PORT", "8765"))
 
 # --- Voice ----------------------------------------------------------------
