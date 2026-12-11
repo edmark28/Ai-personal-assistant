@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work and leave dashboard</title>
+<meta name="claude:search" content="A personal work dashboard for a government personnel office: a task board with pending, ongoing, done and urgent tasks, charts of task status, categories and weekly completions, and an editable leave credits ledger for vacation, sick and special privilege leave. Frosted glass panels over soft colour gradients. Similar to a kanban board plus a leave balance tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, everyday: calm, tidy, a personal desk tool
+   IDEA a frosted glass desk organiser: in-tray columns and a leave passbook, lit by soft colour behind the glass
+   PICTURE the task board itself with its status ring and weekly bars; on leave, big balance cards and a balance line
+   COLOUR blue #2f6bff leads, mint #12a37f for done, coral #ff5a4e for urgent, slate for pending, on a pale sky / deep ink ground
+   TYPE Plus Jakarta Sans throughout, 800 for figures
+   LAYOUT header glass bar, tabs; figures row, charts row, three-column board; phone stacks everything */
+:root{color-scheme:light dark;--bg:light-dark(#e9eff9,#0a1020);--ink:light-dark(#111a2e,#eef2fb);--mute:light-dark(#55617a,#9aa6c0);--glass:light-dark(rgba(255,255,255,.58),rgba(22,32,58,.5));--glass2:light-dark(rgba(255,255,255,.75),rgba(30,42,72,.7));--edge:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.12));--line:light-dark(rgba(17,26,46,.1),rgba(255,255,255,.1));--blue:#2f6bff;--mint:#12a37f;--coral:#ff5a4e;--slate:light-dark(#7584a3,#8796b8);--b1:light-dark(#7fa6ff,#1f4fd1);--b2:light-dark(#7fe3c6,#0f7a62);--b3:light-dark(#ffb39e,#9a3324)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.sky i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75}
+.sky i:nth-child(1){width:55vw;height:55vw;left:-12vw;top:-18vw;background:var(--b1)}
+.sky i:nth-child(2){width:45vw;height:45vw;right:-10vw;top:10vh;background:var(--b2)}
+.sky i:nth-child(3){width:40vw;height:40vw;left:30vw;bottom:-18vw;background:var(--b3)}
+.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);border:1px solid var(--edge);border-radius:20px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(16px,3vw) 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:14px 18px}
+.av{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-weight:800;font-size:19px;color:#fff;background:linear-gradient(135deg,var(--blue),#12a3c8);flex:none}
+.who{flex:1 1 260px}
+.who h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.1;letter-spacing:-.02em;font-weight:800}
+.who p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.who button{all:unset;cursor:pointer;border-radius:8px}
+.who button:focus-visible{outline:2px solid var(--blue)}
+.meta{text-align:right;font-size:14px;color:var(--mute)}
+.meta b{display:block;color:var(--ink);font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--glass2);border:1px solid var(--edge)}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--slate))}
+nav{display:flex;gap:6px;margin:16px 0;padding:6px;width:max-content;max-width:100%;overflow-x:auto}
+nav a{padding:10px 20px;border-radius:14px;text-decoration:none;color:var(--mute);font-weight:700;white-space:nowrap}
+nav a[aria-current]{background:var(--glass2);color:var(--ink);box-shadow:0 1px 0 var(--edge) inset}
+.note{padding:10px 16px;margin-bottom:14px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.kpi{padding:14px 18px}
+.kpi span{font-size:14px;color:var(--mute);font-weight:600}
+.kpi b{display:block;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.1;letter-spacing:-.02em;color:var(--c,var(--ink))}
+.kpi small{color:var(--mute);font-size:13px}
+.charts{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.3fr);gap:12px;margin-bottom:12px}
+.card{padding:16px 18px}
+.card h2{margin:0 0 10px;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.card h2 small{font-weight:500;color:var(--mute);font-size:13px;margin-left:6px}
+.fig{position:relative;min-height:200px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:600 13px "Plus Jakarta Sans",sans-serif;fill:var(--mute)}
+.ring{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.ring svg{width:150px;height:150px;flex:none}
+.legend{display:grid;gap:6px;font-size:14px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.legend b{margin-left:auto;padding-left:12px}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.2em;gap:10px;align-items:center;font-size:14px}
+.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--blue)}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin-bottom:12px}
+.chip{font:600 14px inherit;font-family:inherit;padding:9px 14px;min-height:40px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input,select,textarea{font:16px "Plus Jakarta Sans",sans-serif;color:var(--ink);background:var(--glass2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+.tools input{flex:1 1 180px;width:auto}
+button.go{font:700 15px "Plus Jakarta Sans",sans-serif;padding:11px 18px;min-height:44px;border-radius:13px;border:0;background:var(--blue);color:#fff;cursor:pointer;white-space:nowrap}
+button.ghost{font:600 14px "Plus Jakarta Sans",sans-serif;padding:9px 14px;min-height:40px;border-radius:12px;border:1px solid var(--line);background:var(--glass2);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chip:focus-visible,nav a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.col{padding:12px}
+.col h3{margin:2px 6px 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.col h3 em{font-style:normal;color:var(--mute);font-weight:600;margin-left:auto}
+.col h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.list{display:grid;gap:8px}
+.t{background:var(--glass2);border:1px solid var(--edge);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;cursor:pointer}
+.t.urg{border-left:4px solid var(--coral)}
+.t input[type=checkbox]{width:22px;height:22px;margin:2px 0 0;accent-color:var(--mint);cursor:pointer}
+.t .tt{font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.t.dn .tt{text-decoration:line-through;color:var(--mute)}
+.t .tm{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mute)}
+.tag{padding:1px 8px;border-radius:99px;background:var(--line);white-space:nowrap}
+.late{color:var(--coral);font-weight:700}
+.ub{color:#fff;background:var(--coral);padding:1px 8px;border-radius:99px;font-weight:700}
+.empty{color:var(--mute);font-size:14px;padding:14px 6px;text-align:center}
+.more{width:100%;margin-top:8px}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}
+.lc{padding:16px 18px;display:grid;gap:4px}
+.lc .code{font-weight:800;color:var(--c);font-size:14px}
+.lc .nm{font-weight:700}
+.lc .big{font-size:clamp(40px,6vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.lc .big small{font-size:16px;color:var(--mute);font-weight:600;margin-left:6px;letter-spacing:0}
+.lc .sub{font-size:13px;color:var(--mute)}
+.lc .acts{display:flex;gap:8px;margin-top:8px}
+.lc .acts button{flex:1}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.meter{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+.meter i{display:block;height:100%;background:var(--mint)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.pos{color:var(--mint)}.neg{color:var(--coral)}
+td button{font:600 13px inherit;font-family:inherit;border:0;background:none;color:var(--mute);cursor:pointer;padding:6px}
+.ov{position:fixed;inset:0;background:rgba(5,10,25,.35);display:none;place-items:center;padding:16px;z-index:10}
+.ov.on{display:grid}
+.dlg{width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px;background:var(--glass2)}
+.dlg h2{margin:0 0 14px;font-size:22px;letter-spacing:-.02em}
+.dlg label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
+.dlg label>input,.dlg label>select,.dlg label>textarea{margin-top:4px}
+.dlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg .ck{display:flex;align-items:center;gap:10px}
+.dlg .ck input{width:22px;height:22px}
+.dlg .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.dlg .bt .del{margin-right:auto;color:var(--coral)}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg label{flex:1;margin:0}
+.seg input{position:absolute;opacity:0}
+.seg span{display:block;text-align:center;padding:10px;border-radius:12px;border:1px solid var(--line);cursor:pointer}
+.seg input:checked+span{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+span{outline:2px solid var(--blue)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;display:none;gap:12px;align-items:center;z-index:20;background:var(--glass2)}
+.toast.on{display:flex}
+.toast button{border:0;background:none;color:var(--blue);font:700 15px inherit;font-family:inherit;cursor:pointer}
+details{margin-top:12px;padding:14px 18px}
+summary{cursor:pointer;font-weight:700}
+[hidden]{display:none!important}
+@media(max-width:900px){.charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.charts .wide{grid-column:1/-1}.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.board{grid-template-columns:minmax(0,1fr)}.charts{grid-template-columns:minmax(0,1fr)}.meta{text-align:left;width:100%}}
+@media(prefers-reduced-motion:no-preference){.bar i,.meter i{transition:width .5s ease}}
+</style>
+</head>
+<body>
+<div class="sky"><i></i><i></i><i></i></div>
+<div class="wrap">
+<header class="glass">
+  <div class="av" id="av">··</div>
+  <div class="who"><button id="editProfile" title="Edit name and unit"><h1 id="pName">Loading…</h1><p id="pUnit">Personnel Unit · Schools Division Office of Parañaque City</p></button></div>
+  <div class="meta"><b id="today"></b><span class="pill" id="sync">Connecting…</span></div>
+</header>
+<nav class="glass" aria-label="Sections"><a href="#tasks" id="nTasks">My tasks</a><a href="#leave" id="nLeave">Leave credits</a></nav>
+<div class="note glass" id="note" hidden></div>
+
+<section id="vTasks">
+  <div class="kpis" id="kpis"></div>
+  <div class="charts">
+    <div class="card glass"><h2>Status</h2><div class="ring"><svg viewBox="0 0 150 150" id="donut"></svg><div class="legend" id="leg"></div></div></div>
+    <div class="card glass"><h2>Open tasks by category</h2><div class="rows" id="cats"></div></div>
+    <div class="card glass wide"><h2>Finished per week<small>last 8 weeks</small></h2><div class="fig"><svg id="trend"></svg></div></div>
+  </div>
+  <div class="tools glass">
+    <div style="display:flex;gap:6px;flex-wrap:wrap" id="chips"></div>
+    <input id="q" type="search" placeholder="Search tasks" aria-label="Search tasks">
+    <button class="go" id="addTask">New task</button>
+  </div>
+  <div class="board" id="board"></div>
+</section>
+
+<section id="vLeave" hidden>
+  <div class="lv" id="lv"></div>
+  <div class="split">
+    <div class="card glass"><h2>Balance over time<small>last 12 months</small></h2><div class="fig"><svg id="lchart"></svg></div></div>
+    <div class="card glass">
+      <h2>This year</h2>
+      <div id="fl"></div>
+      <div style="display:grid;gap:8px;margin-top:14px">
+        <button class="go" id="accrue"></button>
+        <button class="ghost" id="fileLeave">Record leave taken</button>
+        <button class="ghost" id="addType">Add a leave type</button>
+      </div>
+    </div>
+  </div>
+  <div class="card glass">
+    <h2>Leave ledger<small>every addition and deduction</small></h2>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Details</th><th style="text-align:right">Days</th><th></th></tr></thead><tbody id="ledger"></tbody></table></div>
+  </div>
+</section>
+
+<details class="glass"><summary>Tips</summary><p>Click your name to edit it. Click any task to edit it, tick the box to mark it done. Balances are the sum of the ledger, so every add or deduct leaves a record you can delete if you made a mistake. Monthly accrual follows the usual 1.25 days vacation and 1.25 days sick leave for each month of service; check against your official leave card.</p></details>
+</div>
+
+<div class="ov" id="ov"><div class="dlg glass" role="dialog" aria-modal="true" id="dlg"></div></div>
+<div class="toast glass" id="toast"><span id="tmsg"></span><button id="undo">Undo</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=String(s||'').split('-').map(Number);return y?new Date(y,m-1,d):null};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=s=>{const d=pd(s);return d?MON[d.getMonth()]+' '+d.getDate()+(d.getFullYear()!==new Date().getFullYear()?', '+d.getFullYear():''):''};
+const num=n=>((Math.round(n*1000)/1000)||0).toLocaleString('en-PH',{maximumFractionDigits:3});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const todayS=()=>ymd(new Date());
+const CATS=['Leave applications','Service records','Appointments and promotions','201 files','Certificates (COE)','Payroll and salary','Reports','Recruitment and hiring','Others'];
+const DEF_TYPES=[{code:'VL',name:'Vacation leave'},{code:'SL',name:'Sick leave'},{code:'SPL',name:'Special privilege leave'}];
+const TCOL=['var(--blue)','var(--mint)','#a463f2','#e0a100','#12a3c8','#ff5a4e'];
+const ST={pending:['Pending','var(--slate)'],ongoing:['Ongoing','var(--blue)'],done:['Done','var(--mint)']};
+
+const S={tasks:new Map(),ledger:new Map(),profile:null,ready:false,mode:'wait',filter:'all',q:'',showDone:false};
+let db=null,lastDel=null,toastT=0;
+
+/* ---------- storage ---------- */
+const LK='sdo-work-leave-v1';
+const loadLocal=()=>{try{const o=JSON.parse(localStorage.getItem(LK)||'{}');S.tasks=new Map(Object.entries(o.tasks||{}));S.ledger=new Map(Object.entries(o.ledger||{}));S.profile=o.profile||null}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify({tasks:Object.fromEntries(S.tasks),ledger:Object.fromEntries(S.ledger),profile:S.profile}))}catch(e){}};
+async function put(col,id,obj){
+  const m=col==='tasks'?S.tasks:S.ledger;m.set(id,obj);render();
+  if(db){try{await db.doc(col+'/'+id).set(obj)}catch(e){fail(e)}}else saveLocal();
+}
+async function del(col,id){
+  const m=col==='tasks'?S.tasks:S.ledger;lastDel={col,id,obj:m.get(id)};m.delete(id);render();
+  toast('Deleted');
+  if(db){try{await db.doc(col+'/'+id).delete()}catch(e){fail(e)}}else saveLocal();
+}
+async function putProfile(p){
+  S.profile=p;render();
+  if(db){try{await db.doc('settings/profile').set(p)}catch(e){fail(e)}}else saveLocal();
+}
+function fail(e){note('Could not save: '+(e&&e.code==='quota_exceeded'?'storage is full, delete some old entries.':'please check your connection and try again.'))}
+function note(html){const n=$('note');if(!html){n.hidden=true;return}n.innerHTML=html;n.hidden=false}
+function setSync(t,c){const s=$('sync');s.textContent=t;s.style.setProperty('--c',c)}
+
+/* ---------- derived ---------- */
+const prof=()=>Object.assign({name:'',unit:'Personnel Unit',office:'Schools Division Office of Parañaque City',position:'',types:DEF_TYPES},S.profile||{});
+const tasks=()=>[...S.tasks.entries()].map(([id,t])=>({...t,id}));
+const ledger=()=>[...S.ledger.entries()].map(([id,t])=>({...t,id})).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
+const isLate=t=>t.status!=='done'&&t.due&&t.due<todayS();
+const inWeek=t=>{if(t.status==='done'||!t.due)return false;const d=pd(t.due),n=new Date();n.setHours(0,0,0,0);return d>=n&&d-n<=6*864e5};
+const bal=code=>ledger().filter(e=>e.type===code).reduce((s,e)=>s+(+e.days||0),0);
+
+/* ---------- render ---------- */
+function render(){
+  const p=prof();
+  $('pName').textContent=p.name||'Add your name';
+  $('pUnit').textContent=[p.position,p.unit,p.office].filter(Boolean).join(' · ');
+  $('av').textContent=(p.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+  renderTasks();renderLeave();
+  if(S.mode==='db')chkSamples();
+}
+function renderTasks(){
+  const all=tasks(),open=all.filter(t=>t.status!=='done');
+  const now=new Date(),mStart=ymd(new Date(now.getFullYear(),now.getMonth(),1));
+  const doneM=all.filter(t=>t.status==='done'&&(t.doneOn||'')>=mStart).length;
+  const k=[['Open tasks',open.length,'',open.filter(t=>t.status==='ongoing').length+' ongoing'],['Urgent',open.filter(t=>t.urgent).length,'var(--coral)','need attention first'],['Overdue',open.filter(isLate).length,open.some(isLate)?'var(--coral)':'',open.filter(inWeek).length+' due in the next 7 days'],['Done this month',doneM,'var(--mint)',all.filter(t=>t.status==='done').length+' done in total']];
+  $('kpis').innerHTML=k.map(([l,v,c,s])=>`<div class="kpi glass" style="--c:${c}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('');
+  // donut
+  const cnt={pending:0,ongoing:0,done:0};all.forEach(t=>cnt[t.status in cnt?t.status:'pending']++);
+  const tot=all.length,R=58,C=2*Math.PI*R;let off=0;
+  let svg=`<circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--line)" stroke-width="18"/>`;
+  if(tot)for(const s of ['done','ongoing','pending']){const L=cnt[s]/tot*C;if(L>0)svg+=`<circle cx="75" cy="75" r="${R}" fill="none" stroke="${ST[s][1]}" stroke-width="18" stroke-dasharray="${L} ${C-L}" stroke-dashoffset="${-off}" transform="rotate(-90 75 75)"/>`;off+=L}
+  svg+=`<text x="75" y="76" text-anchor="middle" style="font-size:30px;font-weight:800;fill:var(--ink)">${tot?Math.round(cnt.done/tot*100):0}%</text><text x="75" y="98" text-anchor="middle">done</text>`;
+  $('donut').innerHTML=svg;
+  $('leg').innerHTML=['pending','ongoing','done'].map(s=>`<div style="--c:${ST[s][1]}"><i></i>${ST[s][0]}<b>${cnt[s]}</b></div>`).join('')+`<div style="--c:var(--coral)"><i></i>Urgent, open<b>${open.filter(t=>t.urgent).length}</b></div>`;
+  // categories
+  const cm={};open.forEach(t=>{const c=t.cat||'Others';cm[c]=(cm[c]||0)+1});
+  const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]).slice(0,7),mx=Math.max(1,...ce.map(e=>e[1]));
+  $('cats').innerHTML=ce.length?ce.map(([c,n])=>`<div class="row"><span title="${esc(c)}">${esc(c)}</span><div class="bar"><i style="width:${n/mx*100}%"></i></div><b>${n}</b></div>`).join(''):'<div class="empty">No open tasks. Nice.</div>';
+  drawTrend();
+  // chips
+  const F=[['all','All'],['urgent','Urgent'],['late','Overdue'],['week','Due this week']];
+  $('chips').innerHTML=F.map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${S.filter===k}">${l}</button>`).join('');
+  // board
+  const q=S.q.toLowerCase();
+  const vis=all.filter(t=>(!q||(t.title+' '+(t.cat||'')+' '+(t.notes||'')).toLowerCase().includes(q))&&(S.filter==='all'||(S.filter==='urgent'&&t.urgent)||(S.filter==='late'&&isLate(t))||(S.filter==='week'&&inWeek(t))));
+  const sorter=(a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.due||'9999').localeCompare(b.due||'9999');
+  $('board').innerHTML=['pending','ongoing','done'].map(s=>{
+    let L=vis.filter(t=>(t.status||'pending')===s);
+    L=s==='done'?L.sort((a,b)=>(b.doneOn||'').localeCompare(a.doneOn||'')):L.sort(sorter);
+    const extra=s==='done'&&!S.showDone&&L.length>8?L.length-8:0;if(extra)L=L.slice(0,8);
+    return `<div class="col glass"><h3 style="--c:${ST[s][1]}">${ST[s][0]}<em>${vis.filter(t=>(t.status||'pending')===s).length}</em></h3><div class="list">${L.map(card).join('')||'<div class="empty">Nothing here</div>'}</div>${extra?`<button class="ghost more" id="showDone">Show ${extra} older</button>`:''}</div>`}).join('');
+}
+function card(t){
+  const dn=t.status==='done';
+  const due=t.due?`<span class="${isLate(t)?'late':''}">${isLate(t)?'Overdue · ':'Due '}${fmtD(t.due)}</span>`:'';
+  return `<div class="t ${t.urgent&&!dn?'urg':''} ${dn?'dn':''}" data-id="${esc(t.id)}"><input type="checkbox" ${dn?'checked':''} aria-label="Mark done" data-done="${esc(t.id)}"><div class="tt">${esc(t.title)}</div><div class="tm">${t.urgent&&!dn?'<span class="ub">Urgent</span>':''}<span class="tag">${esc(t.cat||'Others')}</span>${dn?`<span>Done ${fmtD(t.doneOn)}</span>`:due}${t.sample?'<span>Sample</span>':''}</div></div>`;
+}
+function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function drawTrend(){
+  const s=$('trend'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const w0=weekStart(new Date()),wk=[];for(let i=7;i>=0;i--){const a=new Date(w0);a.setDate(a.getDate()-7*i);wk.push({a,n:0})}
+  tasks().forEach(t=>{if(t.status!=='done'||!t.doneOn)return;const d=pd(t.doneOn);for(let i=wk.length-1;i>=0;i--)if(d>=wk[i].a){if(i<wk.length-1||d<new Date(wk[i].a.getTime()+7*864e5))wk[i].n++;break}});
+  const mx=Math.max(2,...wk.map(w=>w.n)),top=22,bot=24,bw=(W-8)/wk.length,small=W<420;
+  s.innerHTML=`<line x1="0" x2="${W}" y1="${H-bot}" y2="${H-bot}" stroke="var(--line)"/>`+wk.map((w,i)=>{const h=(H-top-bot)*w.n/mx,x=4+i*bw+bw*.18,bW=bw*.64,last=i===wk.length-1;
+    return `<rect x="${x}" y="${H-bot-h}" width="${bW}" height="${Math.max(h,0)}" rx="6" fill="${last?'var(--blue)':'color-mix(in srgb,var(--blue) 45%,transparent)'}"/>${w.n?`<text x="${x+bW/2}" y="${H-bot-h-6}" text-anchor="middle" style="fill:var(--ink)">${w.n}</text>`:''}${!small||i%2===1?`<text x="${x+bW/2}" y="${H-6}" text-anchor="middle">${last?'This wk':MON[w.a.getMonth()]+' '+w.a.getDate()}</text>`:''}`}).join('');
+}
+function renderLeave(){
+  const p=prof(),L=ledger(),yr=String(new Date().getFullYear());
+  $('lv').innerHTML=p.types.map((t,i)=>{const b=bal(t.code),used=-L.filter(e=>e.type===t.code&&e.date?.startsWith(yr)&&e.kind==='used').reduce((s,e)=>s+(+e.days||0),0),earned=L.filter(e=>e.type===t.code&&e.date?.startsWith(yr)&&(+e.days>0)).reduce((s,e)=>s+(+e.days),0);
+    return `<div class="lc glass" style="--c:${TCOL[i%TCOL.length]}"><span class="code">${esc(t.code)}</span><span class="nm">${esc(t.name)}</span><div class="big" style="color:${b<0?'var(--coral)':'inherit'}">${num(b)}<small>days left</small></div><span class="sub">This year: +${num(earned)} added, ${num(used)} used</span><div class="acts"><button class="ghost" data-adj="${esc(t.code)}" data-dir="1">Add</button><button class="ghost" data-adj="${esc(t.code)}" data-dir="-1">Deduct</button></div></div>`}).join('');
+  const fl=-L.filter(e=>e.forced&&e.date?.startsWith(yr)).reduce((s,e)=>s+(+e.days||0),0);
+  const spl=-L.filter(e=>e.type==='SPL'&&e.kind==='used'&&e.date?.startsWith(yr)).reduce((s,e)=>s+(+e.days||0),0);
+  $('fl').innerHTML=`<div style="font-size:14px;font-weight:600">Forced (mandatory) leave used</div><div class="meter"><i style="width:${Math.min(100,fl/5*100)}%"></i></div><div class="sub" style="font-size:13px;color:var(--mute)">${num(fl)} of 5 days${fl<5?' · '+num(5-fl)+' days still to take before Dec 31':' · complete'}</div><div style="font-size:14px;font-weight:600;margin-top:12px">Special privilege leave used</div><div class="meter"><i style="width:${Math.min(100,spl/3*100)}%;background:#a463f2"></i></div><div class="sub" style="font-size:13px;color:var(--mute)">${num(spl)} of 3 days · does not carry over</div>`;
+  const now=new Date(),mk=now.getFullYear()+'-'+pad(now.getMonth()+1),done=L.some(e=>e.kind==='accrual'&&e.month===mk);
+  const ab=$('accrue');ab.disabled=done;ab.textContent=done?MON[now.getMonth()]+' accrual added':'Add '+MON[now.getMonth()]+' accrual (+1.25 VL, +1.25 SL)';
+  const tn=c=>p.types.find(t=>t.code===c)?.name||c;
+  $('ledger').innerHTML=L.length?L.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${fmtD(e.date)}</td><td>${esc(e.type)}</td><td>${esc(e.note||tn(e.type))}${e.forced?' · forced leave':''}${e.sample?' · sample':''}</td><td class="n ${+e.days<0?'neg':'pos'}">${+e.days>0?'+':''}${num(+e.days)}</td><td><button data-dl="${esc(e.id)}" aria-label="Delete entry">Delete</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">No entries yet. Use Add on a leave card to enter your current balance.</td></tr>';
+  drawLeave();
+}
+function drawLeave(){
+  const s=$('lchart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const p=prof(),L=ledger().slice().reverse(),codes=p.types.slice(0,2).map(t=>t.code);
+  const now=new Date(),pts=[];for(let i=11;i>=0;i--){const e=new Date(now.getFullYear(),now.getMonth()-i+1,0);pts.push({d:i?e:now,lab:MON[e.getMonth()]})}
+  const ser=codes.map(c=>pts.map(pt=>{const lim=ymd(pt.d);return L.filter(e=>e.type===c&&(e.date||'')<=lim).reduce((s,e)=>s+(+e.days||0),0)}));
+  const mx=Math.max(5,...ser.flat()),mn=Math.min(0,...ser.flat()),l=34,r=56,t=14,b=24,x=i=>l+(W-l-r)*i/11,y=v=>t+(H-t-b)*(1-(v-mn)/(mx-mn));
+  const step=mx>40?20:mx>20?10:5;let g='';for(let v=0;v<=mx;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  pts.forEach((pt,i)=>{if(W>=520||i%3===2)g+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${pt.lab}</text>`});
+  const col=['var(--blue)','var(--mint)'];
+  ser.forEach((v,k)=>{g+=`<polyline fill="none" stroke="${col[k]}" stroke-width="3" stroke-linejoin="round" points="${v.map((n,i)=>x(i)+','+y(n)).join(' ')}"/><circle cx="${x(11)}" cy="${y(v[11])}" r="5" fill="${col[k]}"/><text x="${x(11)+9}" y="${y(v[11])+(k&&Math.abs(y(v[11])-y(ser[0][11]))<16?14:4)}" style="fill:var(--ink)">${esc(codes[k])} ${num(v[11])}</text>`});
+  s.innerHTML=g;
+}
+
+/* ---------- dialogs ---------- */
+const ov=$('ov'),dlg=$('dlg');
+function open(html,onSubmit,after){dlg.innerHTML=`<form id="f">${html}</form>`;ov.classList.add('on');const f=$('f');f.addEventListener('submit',e=>{e.preventDefault();if(onSubmit(new FormData(f))!==false)close()});after&&after(f);const fi=f.querySelector('input:not([type=hidden]),select');fi&&fi.focus()}
+function close(){ov.classList.remove('on');dlg.innerHTML=''}
+ov.addEventListener('click',e=>{if(e.target===ov)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))close()});
+const btns=(del)=>`<div class="bt">${del?'<button type="button" class="ghost del" id="fdel">Delete</button>':''}<button type="button" class="ghost" id="fcancel">Cancel</button><button class="go">Save</button></div>`;
+function wire(f,onDel){f.querySelector('#fcancel').onclick=close;const d=f.querySelector('#fdel');if(d)d.onclick=()=>{close();onDel()}}
+
+function taskDlg(id){
+  const t=id?S.tasks.get(id):{status:'pending',cat:'Others',due:''};
+  open(`<h2>${id?'Edit task':'New task'}</h2>
+  <label>Task<input name="title" id="f_title" required maxlength="200" value="${esc(t.title)}" placeholder="e.g. Prepare service record for retiree"></label>
+  <div class="two"><label>Category<input name="cat" id="f_cat" list="catl" value="${esc(t.cat)}"><datalist id="catl">${CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
+  <label>Due date<input type="date" name="due" id="f_due" value="${esc(t.due)}"></label></div>
+  <label>Status<select name="status" id="f_status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${t.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+  <label class="ck"><input type="checkbox" name="urgent" id="f_urgent" ${t.urgent?'checked':''}>Urgent</label>
+  <label>Notes<textarea name="notes" id="f_notes" rows="3" placeholder="Client, reference no., follow-ups">${esc(t.notes)}</textarea></label>${btns(!!id)}`,
+  fd=>{const st=fd.get('status'),o={title:fd.get('title').trim(),cat:fd.get('cat').trim()||'Others',due:fd.get('due')||'',status:st,urgent:!!fd.get('urgent'),notes:fd.get('notes').trim(),created:t.created||todayS(),doneOn:st==='done'?(t.doneOn||todayS()):''};if(!o.title)return false;put('tasks',id||uid(),o)},
+  f=>wire(f,()=>del('tasks',id)));
+}
+function adjDlg(code,dir){
+  const p=prof();
+  open(`<h2>${dir>0?'Add leave credits':'Deduct leave credits'}</h2>
+  <div class="seg"><label><input type="radio" name="dir" value="1" ${dir>0?'checked':''}><span>Add</span></label><label><input type="radio" name="dir" value="-1" ${dir<0?'checked':''}><span>Deduct</span></label></div>
+  <div class="two"><label>Leave type<select name="type" id="f_type">${p.types.map(t=>`<option value="${esc(t.code)}" ${t.code===code?'selected':''}>${esc(t.code)} · ${esc(t.name)}</option>`).join('')}</select></label>
+  <label>Days<input type="number" name="days" id="f_days" min="0.001" step="0.001" required inputmode="decimal" value="${dir<0?1:''}"></label></div>
+  <label>Date<input type="date" name="date" id="f_date" value="${todayS()}" required></label>
+  <label>Details<input name="note" id="f_note" maxlength="200" placeholder="${dir>0?'e.g. Opening balance per leave card':'e.g. Leave taken Dec 22–23'}"></label>
+  <label class="ck" id="fwrap"><input type="checkbox" name="forced" id="f_forced">Counts as forced (mandatory) leave</label>
+  <label class="ck"><input type="checkbox" name="taken" id="f_taken" checked>This is leave taken, not a correction</label>${btns(false)}`,
+  fd=>{const d=Math.abs(+fd.get('days'));if(!d)return false;const sign=+fd.get('dir');put('ledger',uid(),{type:fd.get('type'),days:sign*d,date:fd.get('date'),note:fd.get('note').trim(),kind:sign>0?'earned':(fd.get('taken')?'used':'adjust'),forced:sign<0&&!!fd.get('forced'),at:Date.now()})},
+  f=>{wire(f);const sync=()=>{const neg=f.elements.dir.value==='-1';f.querySelector('#fwrap').hidden=!(neg&&f.elements.type.value==='VL');f.querySelector('#f_taken').parentElement.hidden=!neg};f.addEventListener('change',sync);sync()});
+}
+function profileDlg(){
+  const p=prof();
+  open(`<h2>Your details</h2><label>Name<input name="name" id="f_name" value="${esc(p.name)}" required maxlength="80"></label><label>Position<input name="position" id="f_pos" value="${esc(p.position)}" maxlength="80" placeholder="e.g. Administrative Officer"></label><label>Unit<input name="unit" id="f_unit" value="${esc(p.unit)}" maxlength="80"></label><label>Office<input name="office" id="f_office" value="${esc(p.office)}" maxlength="120"></label>${btns(false)}`,
+  fd=>{putProfile({...p,name:fd.get('name').trim(),position:fd.get('position').trim(),unit:fd.get('unit').trim(),office:fd.get('office').trim()})},f=>wire(f));
+}
+function typeDlg(){
+  const p=prof();
+  open(`<h2>Leave types</h2><p style="margin-top:0;color:var(--mute);font-size:14px">Add types such as Solo parent leave (SoPL) or Wellness leave. Types with entries keep their history.</p><div class="two"><label>Code<input name="code" id="f_code" maxlength="6" required placeholder="SoPL"></label><label>Name<input name="name" id="f_tname" maxlength="60" required placeholder="Solo parent leave"></label></div>
+  <div style="font-size:14px;margin-bottom:12px">${p.types.map(t=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(t.code)}</b> ${esc(t.name)}</span>${DEF_TYPES.some(d=>d.code===t.code)?'':`<button type="button" class="ghost" data-rm="${esc(t.code)}">Remove</button>`}</div>`).join('')}</div>${btns(false)}`,
+  fd=>{const code=fd.get('code').trim(),name=fd.get('name').trim();if(!code||!name||p.types.some(t=>t.code.toLowerCase()===code.toLowerCase()))return false;putProfile({...p,types:[...p.types,{code,name}]})},
+  f=>{wire(f);f.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{putProfile({...p,types:p.types.filter(t=>t.code!==b.dataset.rm)});close()})});
+}
+
+/* ---------- events ---------- */
+function toast(m){$('tmsg').textContent=m;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+$('undo').onclick=()=>{if(lastDel){put(lastDel.col,lastDel.id,lastDel.obj);lastDel=null}$('toast').classList.remove('on')};
+$('editProfile').onclick=profileDlg;
+$('addTask').onclick=()=>taskDlg();
+$('q').addEventListener('input',e=>{S.q=e.target.value;renderTasks()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){S.filter=b.dataset.f;renderTasks()}});
+$('board').addEventListener('click',e=>{
+  if(e.target.id==='showDone'){S.showDone=true;renderTasks();return}
+  const cb=e.target.closest('[data-done]');
+  if(cb){const id=cb.dataset.done,t=S.tasks.get(id);if(!t)return;const dn=cb.checked;put('tasks',id,{...t,status:dn?'done':(t.prev||'pending'),prev:dn?t.status:'',doneOn:dn?todayS():''});return}
+  const c=e.target.closest('.t');if(c)taskDlg(c.dataset.id);
+});
+$('lv').addEventListener('click',e=>{const b=e.target.closest('[data-adj]');if(b)adjDlg(b.dataset.adj,+b.dataset.dir)});
+$('ledger').addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(b)del('ledger',b.dataset.dl)});
+$('fileLeave').onclick=()=>adjDlg('VL',-1);
+$('addType').onclick=typeDlg;
+$('accrue').onclick=()=>{const n=new Date(),mk=n.getFullYear()+'-'+pad(n.getMonth()+1),lab='Monthly accrual, '+MON[n.getMonth()]+' '+n.getFullYear();['VL','SL'].forEach((c,i)=>put('ledger',uid(),{type:c,days:1.25,date:todayS(),note:lab,kind:'accrual',month:mk,at:Date.now()+i}))};
+function route(){const lv=location.hash==='#leave';$('vTasks').hidden=lv;$('vLeave').hidden=!lv;$('nTasks').toggleAttribute('aria-current',!lv);$('nLeave').toggleAttribute('aria-current',lv);requestAnimationFrame(()=>{drawTrend();drawLeave()})}
+addEventListener('hashchange',route);
+const ro=new ResizeObserver(()=>{drawTrend();drawLeave()});ro.observe($('trend'));ro.observe($('lchart'));
+$('today').textContent=new Date().toLocaleDateString('en-PH',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+/* ---------- boot ---------- */
+route();render();
+const slow=setTimeout(()=>{if(S.mode==='wait'){setSync('Still connecting…','#e0a100')}},10000);
+(async()=>{
+  let d=null;try{d=await window.claude?.use?.('db')}catch(e){}
+  clearTimeout(slow);
+  if(!d){S.mode='local';loadLocal();setSync('Saved on this device','#e0a100');note('Cloud saving is not available in this view, so changes are kept in this browser only. Open the dashboard from claude.ai while signed in to sync across your devices.');render();return}
+  db=d;S.mode='db';setSync('Syncing…','var(--slate)');
+  const t0=setTimeout(()=>setSync('Offline · may be out of date','#e0a100'),10000);
+  const ok=sn=>{if(!sn.metadata.fromCache){clearTimeout(t0);setSync('Synced','var(--mint)')}};
+  const err=()=>{clearTimeout(t0);setSync('Not syncing','var(--coral)')};
+  const sub=(col,m)=>db.collection(col).onSnapshot(sn=>{m.clear();sn.docs.forEach(x=>m.set(x.id,x.data()));ok(sn);render()},err);
+  sub('tasks',S.tasks);sub('ledger',S.ledger);
+  db.doc('settings/profile').onSnapshot(sn=>{S.profile=sn.exists?sn.data():null;render()},err);
+})();
+function chkSamples(){
+  const has=[...S.tasks.values(),...S.ledger.values()].some(x=>x.sample);
+  if(has&&!$('clr'))note('Sample tasks and leave entries are shown so you can see how it works. <button class="ghost" id="clr">Clear sample data</button>');
+  else if(!has&&$('clr'))note('');
+}
+document.addEventListener('click',async e=>{if(e.target.id!=='clr'||!db)return;note('');
+  for(const [id,x] of [...S.tasks])if(x.sample){S.tasks.delete(id);try{await db.doc('tasks/'+id).delete()}catch(er){}}
+  for(const [id,x] of [...S.ledger])if(x.sample){S.ledger.delete(id);try{await db.doc('ledger/'+id).delete()}catch(er){}}
+  render()});
+}
+</script>
+</body>
+</html>
