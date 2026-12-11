@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Work and leave dashboard</title>
-<meta name="claude:search" content="A personal work dashboard for a government personnel office: a task board with pending, ongoing, done and urgent tasks, charts of task status, categories and weekly completions, and an editable leave credits ledger for vacation, sick and special privilege leave. Frosted glass panels over soft colour gradients. Similar to a kanban board plus a leave balance tracker.">
+<meta name="claude:search" content="A personal work dashboard for a government personnel office: a task board with pending, ongoing, done and urgent tasks, charts of task status, categories and weekly completions, and an editable leave credits ledger for vacation, sick and special privilege leave, a leave application helper that counts working days around weekends and holidays, year-end forced leave reminders, and repeating tasks. Frosted glass panels over soft colour gradients. Similar to a kanban board plus a leave balance tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -132,6 +132,18 @@ td button{font:600 13px inherit;font-family:inherit;border:0;background:none;col
 details{margin-top:12px;padding:14px 18px}
 summary{cursor:pointer;font-weight:700}
 [hidden]{display:none!important}
+.rem{padding:12px 16px;margin-bottom:14px;display:grid;gap:8px}
+.rem>div{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:15px}
+.rem>div::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c,var(--coral));flex:none}
+.rem>div span{flex:1 1 260px}
+.rem .x{justify-self:end;border:0;background:none;color:var(--mute);font:600 13px "Plus Jakarta Sans",sans-serif;cursor:pointer;padding:6px}
+.sum{border-radius:14px;background:var(--glass);border:1px solid var(--edge);padding:12px 14px;margin-bottom:12px;font-size:14px}
+.sum .k{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.sum ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
+.warn{color:var(--coral);font-weight:600}
+.hl{max-height:240px;overflow:auto;font-size:14px;margin-bottom:12px}
+.hl div{display:flex;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.hl div span{flex:1}
 @media(max-width:900px){.charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.charts .wide{grid-column:1/-1}.split{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.board{grid-template-columns:minmax(0,1fr)}.charts{grid-template-columns:minmax(0,1fr)}.meta{text-align:left;width:100%}}
 @media(prefers-reduced-motion:no-preference){.bar i,.meter i{transition:width .5s ease}}
@@ -147,6 +159,7 @@ summary{cursor:pointer;font-weight:700}
 </header>
 <nav class="glass" aria-label="Sections"><a href="#tasks" id="nTasks">My tasks</a><a href="#leave" id="nLeave">Leave credits</a></nav>
 <div class="note glass" id="note" hidden></div>
+<div class="rem glass" id="remind" hidden></div>
 
 <section id="vTasks">
   <div class="kpis" id="kpis"></div>
@@ -172,7 +185,8 @@ summary{cursor:pointer;font-weight:700}
       <div id="fl"></div>
       <div style="display:grid;gap:8px;margin-top:14px">
         <button class="go" id="accrue"></button>
-        <button class="ghost" id="fileLeave">Record leave taken</button>
+        <button class="ghost" id="fileLeave">Apply for leave</button>
+        <button class="ghost" id="holBtn">Holidays</button>
         <button class="ghost" id="addType">Add a leave type</button>
       </div>
     </div>
@@ -183,7 +197,7 @@ summary{cursor:pointer;font-weight:700}
   </div>
 </section>
 
-<details class="glass"><summary>Tips</summary><p>Click your name to edit it. Click any task to edit it, tick the box to mark it done. Balances are the sum of the ledger, so every add or deduct leaves a record you can delete if you made a mistake. Monthly accrual follows the usual 1.25 days vacation and 1.25 days sick leave for each month of service; check against your official leave card.</p></details>
+<details class="glass"><summary>Tips</summary><p>Click your name to edit it. Click any task to edit it, tick the box to mark it done. Apply for leave counts only working days, skipping weekends and the holidays in the Holidays list, so check that list against the year's proclamation. A task with a repeat setting creates its next copy when you mark it done. Balances are the sum of the ledger, so every add or deduct leaves a record you can delete if you made a mistake. Monthly accrual follows the usual 1.25 days vacation and 1.25 days sick leave for each month of service; check against your official leave card.</p></details>
 </div>
 
 <div class="ov" id="ov"><div class="dlg glass" role="dialog" aria-modal="true" id="dlg"></div></div>
@@ -204,6 +218,8 @@ const todayS=()=>ymd(new Date());
 const CATS=['Leave applications','Service records','Appointments and promotions','201 files','Certificates (COE)','Payroll and salary','Reports','Recruitment and hiring','Others'];
 const DEF_TYPES=[{code:'VL',name:'Vacation leave'},{code:'SL',name:'Sick leave'},{code:'SPL',name:'Special privilege leave'}];
 const TCOL=['var(--blue)','var(--mint)','#a463f2','#e0a100','#12a3c8','#ff5a4e'];
+const DEF_HOL=[['2026-01-01',"New Year's Day"],['2026-02-17','Chinese New Year'],['2026-04-02','Maundy Thursday'],['2026-04-03','Good Friday'],['2026-04-04','Black Saturday'],['2026-04-09','Araw ng Kagitingan'],['2026-05-01','Labor Day'],['2026-06-12','Independence Day'],['2026-08-21','Ninoy Aquino Day'],['2026-08-31','National Heroes Day'],['2026-11-01',"All Saints' Day"],['2026-11-02',"All Souls' Day"],['2026-11-30','Bonifacio Day'],['2026-12-08','Immaculate Conception'],['2026-12-24','Christmas Eve'],['2026-12-25','Christmas Day'],['2026-12-30','Rizal Day'],['2026-12-31','Last day of the year'],['2027-01-01',"New Year's Day"],['2027-02-06','Chinese New Year'],['2027-03-25','Maundy Thursday'],['2027-03-26','Good Friday'],['2027-03-27','Black Saturday'],['2027-04-09','Araw ng Kagitingan'],['2027-05-01','Labor Day'],['2027-06-12','Independence Day'],['2027-08-21','Ninoy Aquino Day'],['2027-08-30','National Heroes Day'],['2027-11-01',"All Saints' Day"],['2027-11-02',"All Souls' Day"],['2027-11-30','Bonifacio Day'],['2027-12-08','Immaculate Conception'],['2027-12-24','Christmas Eve'],['2027-12-25','Christmas Day'],['2027-12-30','Rizal Day'],['2027-12-31','Last day of the year']];
+const REP={'':'Does not repeat',weekly:'Weekly',monthly:'Monthly',quarterly:'Every 3 months',yearly:'Yearly'};
 const ST={pending:['Pending','var(--slate)'],ongoing:['Ongoing','var(--blue)'],done:['Done','var(--mint)']};
 
 const S={tasks:new Map(),ledger:new Map(),profile:null,ready:false,mode:'wait',filter:'all',q:'',showDone:false};
@@ -236,6 +252,12 @@ const tasks=()=>[...S.tasks.entries()].map(([id,t])=>({...t,id}));
 const ledger=()=>[...S.ledger.entries()].map(([id,t])=>({...t,id})).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
 const isLate=t=>t.status!=='done'&&t.due&&t.due<todayS();
 const inWeek=t=>{if(t.status==='done'||!t.due)return false;const d=pd(t.due),n=new Date();n.setHours(0,0,0,0);return d>=n&&d-n<=6*864e5};
+const hols=()=>{const h=prof().holidays;return Array.isArray(h)?h:DEF_HOL};
+function workDays(a,b){const H=new Map(hols().map(h=>[h[0],h[1]])),days=[],skip=[];const d=pd(a),e=pd(b);if(!d||!e||e<d)return{days,skip};
+  for(let x=new Date(d),i=0;x<=e&&i<400;x.setDate(x.getDate()+1),i++){const s=ymd(x),w=x.getDay();if(w===0||w===6)skip.push(s+' '+(w?'Sat':'Sun'));else if(H.has(s))skip.push(s+' '+H.get(s));else days.push(s)}return{days,skip}}
+function addMonths(d,n){const day=d.getDate(),x=new Date(d.getFullYear(),d.getMonth()+n,1);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x}
+function nextDue(due,rep){const d=pd(due)||new Date();if(rep==='weekly'){d.setDate(d.getDate()+7);return ymd(d)}return ymd(addMonths(d,{monthly:1,quarterly:3,yearly:12}[rep]||1))}
+const rangeLbl=(a,b)=>!b||a===b?fmtD(a):(a.slice(0,7)===b.slice(0,7)?fmtD(a)+'–'+pd(b).getDate():fmtD(a)+' – '+fmtD(b));
 const bal=code=>ledger().filter(e=>e.type===code).reduce((s,e)=>s+(+e.days||0),0);
 
 /* ---------- render ---------- */
@@ -244,7 +266,7 @@ function render(){
   $('pName').textContent=p.name||'Add your name';
   $('pUnit').textContent=[p.position,p.unit,p.office].filter(Boolean).join(' · ');
   $('av').textContent=(p.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
-  renderTasks();renderLeave();
+  renderTasks();renderLeave();renderRemind();
   if(S.mode==='db')chkSamples();
 }
 function renderTasks(){
@@ -282,7 +304,19 @@ function renderTasks(){
 function card(t){
   const dn=t.status==='done';
   const due=t.due?`<span class="${isLate(t)?'late':''}">${isLate(t)?'Overdue · ':'Due '}${fmtD(t.due)}</span>`:'';
-  return `<div class="t ${t.urgent&&!dn?'urg':''} ${dn?'dn':''}" data-id="${esc(t.id)}"><input type="checkbox" ${dn?'checked':''} aria-label="Mark done" data-done="${esc(t.id)}"><div class="tt">${esc(t.title)}</div><div class="tm">${t.urgent&&!dn?'<span class="ub">Urgent</span>':''}<span class="tag">${esc(t.cat||'Others')}</span>${dn?`<span>Done ${fmtD(t.doneOn)}</span>`:due}${t.sample?'<span>Sample</span>':''}</div></div>`;
+  return `<div class="t ${t.urgent&&!dn?'urg':''} ${dn?'dn':''}" data-id="${esc(t.id)}"><input type="checkbox" ${dn?'checked':''} aria-label="Mark done" data-done="${esc(t.id)}"><div class="tt">${esc(t.title)}</div><div class="tm">${t.urgent&&!dn?'<span class="ub">Urgent</span>':''}<span class="tag">${esc(t.cat||'Others')}</span>${dn?`<span>Done ${fmtD(t.doneOn)}</span>`:due}${t.repeat?`<span>Repeats ${esc((REP[t.repeat]||'').toLowerCase())}</span>`:''}${t.sample?'<span>Sample</span>':''}</div></div>`;
+}
+function renderRemind(){
+  const r=$('remind'),now=new Date(),yr=String(now.getFullYear()),L=ledger();let k='';
+  try{k=localStorage.getItem('sdo-remind-hide')||''}catch(e){}
+  if(now.getMonth()<9||k===todayS()||!S.profile){r.hidden=true;return}
+  const left=workDays(todayS(),yr+'-12-31').days.length,items=[];
+  const fl=-L.filter(e=>e.forced&&e.date?.startsWith(yr)).reduce((s,e)=>s+(+e.days||0),0),vl=bal('VL');
+  if(fl<5&&vl+fl>=10)items.push(['var(--coral)',`Forced leave: <b>${num(5-fl)} of 5 days</b> still to take before Dec 31, or they are forfeited. ${left} working days left this year.`,'<button class="ghost" data-plan="VL">Plan forced leave</button>']);
+  const spl=bal('SPL');if(prof().types.some(t=>t.code==='SPL')&&spl>0)items.push(['#a463f2',`Special privilege leave: <b>${num(spl)} days</b> unused. They do not carry over to next year.`,'<button class="ghost" data-plan="SPL">Use SPL</button>']);
+  const acc=L.some(e=>e.kind==='accrual'&&e.month===yr+'-'+pad(now.getMonth()+1));if(!acc&&now.getDate()>=25)items.push(['var(--blue)',`${MON[now.getMonth()]} leave accrual not added yet.`,'']);
+  if(!items.length){r.hidden=true;return}
+  r.innerHTML=items.map(([c,t,b])=>`<div style="--c:${c}"><span>${t}</span>${b}</div>`).join('')+'<button class="x" id="rhide">Hide for today</button>';r.hidden=false;
 }
 function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
 function drawTrend(){
@@ -303,7 +337,7 @@ function renderLeave(){
   const now=new Date(),mk=now.getFullYear()+'-'+pad(now.getMonth()+1),done=L.some(e=>e.kind==='accrual'&&e.month===mk);
   const ab=$('accrue');ab.disabled=done;ab.textContent=done?MON[now.getMonth()]+' accrual added':'Add '+MON[now.getMonth()]+' accrual (+1.25 VL, +1.25 SL)';
   const tn=c=>p.types.find(t=>t.code===c)?.name||c;
-  $('ledger').innerHTML=L.length?L.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${fmtD(e.date)}</td><td>${esc(e.type)}</td><td>${esc(e.note||tn(e.type))}${e.forced?' · forced leave':''}${e.sample?' · sample':''}</td><td class="n ${+e.days<0?'neg':'pos'}">${+e.days>0?'+':''}${num(+e.days)}</td><td><button data-dl="${esc(e.id)}" aria-label="Delete entry">Delete</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">No entries yet. Use Add on a leave card to enter your current balance.</td></tr>';
+  $('ledger').innerHTML=L.length?L.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${rangeLbl(e.date,e.end)}</td><td>${esc(e.type)}</td><td>${esc(e.note||tn(e.type))}${e.forced?' · forced leave':''}${e.sample?' · sample':''}</td><td class="n ${+e.days<0?'neg':'pos'}">${+e.days>0?'+':''}${num(+e.days)}</td><td><button data-dl="${esc(e.id)}" aria-label="Delete entry">Delete</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">No entries yet. Use Add on a leave card to enter your current balance.</td></tr>';
   drawLeave();
 }
 function drawLeave(){
@@ -335,10 +369,50 @@ function taskDlg(id){
   <div class="two"><label>Category<input name="cat" id="f_cat" list="catl" value="${esc(t.cat)}"><datalist id="catl">${CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
   <label>Due date<input type="date" name="due" id="f_due" value="${esc(t.due)}"></label></div>
   <label>Status<select name="status" id="f_status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${t.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+  <label>Repeat<select name="repeat" id="f_repeat">${Object.entries(REP).map(([k,v])=>`<option value="${k}" ${(t.repeat||'')===k?'selected':''}>${v}</option>`).join('')}</select></label>
   <label class="ck"><input type="checkbox" name="urgent" id="f_urgent" ${t.urgent?'checked':''}>Urgent</label>
   <label>Notes<textarea name="notes" id="f_notes" rows="3" placeholder="Client, reference no., follow-ups">${esc(t.notes)}</textarea></label>${btns(!!id)}`,
-  fd=>{const st=fd.get('status'),o={title:fd.get('title').trim(),cat:fd.get('cat').trim()||'Others',due:fd.get('due')||'',status:st,urgent:!!fd.get('urgent'),notes:fd.get('notes').trim(),created:t.created||todayS(),doneOn:st==='done'?(t.doneOn||todayS()):''};if(!o.title)return false;put('tasks',id||uid(),o)},
+  fd=>{const st=fd.get('status'),rep=fd.get('repeat')||'',o={...t,title:fd.get('title').trim(),cat:fd.get('cat').trim()||'Others',due:fd.get('due')||(rep?todayS():''),status:st,repeat:rep,urgent:!!fd.get('urgent'),notes:fd.get('notes').trim(),created:t.created||todayS(),doneOn:st==='done'?(t.doneOn||todayS()):''};if(!o.title)return false;saveTask(id||uid(),o,id?t:null)},
   f=>wire(f,()=>del('tasks',id)));
+}
+function saveTask(id,o,prev){
+  const was=prev&&prev.status==='done',now=o.status==='done';
+  if(now&&!was&&o.repeat){const nd=nextDue(o.due,o.repeat),series=o.series||id,nid=series+'_'+nd;o.series=series;o.nextId=nid;put('tasks',id,o);
+    if(!S.tasks.has(nid)){put('tasks',nid,{title:o.title,cat:o.cat,notes:o.notes,urgent:false,repeat:o.repeat,series,due:nd,status:'pending',created:todayS(),doneOn:''});toast('Next one added for '+fmtD(nd))}return}
+  if(was&&!now&&prev.nextId){const n=S.tasks.get(prev.nextId);if(n&&n.status==='pending')rm('tasks',prev.nextId);o.nextId=''}
+  put('tasks',id,o);
+}
+async function rm(col,id){(col==='tasks'?S.tasks:S.ledger).delete(id);render();if(db){try{await db.doc(col+'/'+id).delete()}catch(e){}}else saveLocal()}
+function nextWork(){const d=new Date();for(let i=0;i<30;i++){d.setDate(d.getDate()+1);const s=ymd(d);if(workDays(s,s).days.length)return s}return todayS()}
+function leaveDlg(code,forced){
+  const p=prof(),st=nextWork();
+  open(`<h2>Apply for leave</h2>
+  <label>Leave type<select name="type" id="f_ltype">${p.types.map(t=>`<option value="${esc(t.code)}" ${t.code===code?'selected':''}>${esc(t.code)} · ${esc(t.name)}</option>`).join('')}</select></label>
+  <div class="two"><label>From<input type="date" name="start" id="f_start" value="${st}" required></label><label>To<input type="date" name="end" id="f_end" value="${st}" required></label></div>
+  <label class="ck"><input type="checkbox" name="h1" id="f_h1"><span id="h1l">First day is a half day</span></label>
+  <label class="ck" id="h2w"><input type="checkbox" name="h2" id="f_h2">Last day is a half day</label>
+  <div class="sum" id="lsum" aria-live="polite"></div>
+  <label class="ck" id="lfw"><input type="checkbox" name="forced" id="f_lforced" ${forced?'checked':''}>Counts as forced (mandatory) leave</label>
+  <label>Details<input name="note" id="f_lnote" maxlength="200" placeholder="e.g. Family trip; CS Form 6 filed"></label>
+  <div class="bt"><button type="button" class="ghost" id="fcancel">Cancel</button><button class="go" id="lgo">Deduct</button></div>`,
+  fd=>{const c=calc(fd);if(c.n<=0)return false;const t=fd.get('type'),a=fd.get('start'),b=fd.get('end');
+    put('ledger',uid(),{type:t,days:-c.n,date:a,end:b,note:fd.get('note').trim()||((p.types.find(x=>x.code===t)?.name||t)+', '+rangeLbl(a,b)),kind:'used',forced:t==='VL'&&!!fd.get('forced'),at:Date.now()})},
+  f=>{wire(f);const up=()=>{const fd=new FormData(f),c=calc(fd),t=fd.get('type'),b=bal(t),one=fd.get('start')===fd.get('end');
+    f.querySelector('#h2w').hidden=one;f.querySelector('#h1l').textContent=one?'Half day only':'First day is a half day';f.querySelector('#lfw').hidden=t!=='VL';
+    const days=Math.ceil((pd(fd.get('start'))-new Date().setHours(0,0,0,0))/864e5);
+    f.querySelector('#lsum').innerHTML=c.bad?'<span class="warn">The end date is before the start date.</span>':`<div class="k">${num(c.n)} working day${c.n===1?'':'s'}</div>${c.skip.length?`<div>Not counted:</div><ul>${c.skip.slice(0,12).map(s=>`<li>${esc(fmtD(s.slice(0,10))+' · '+s.slice(11))}</li>`).join('')}${c.skip.length>12?`<li>and ${c.skip.length-12} more</li>`:''}</ul>`:''}<div style="margin-top:8px">${esc(t)} balance ${num(b)} → <b class="${b-c.n<0?'warn':''}">${num(b-c.n)}</b></div>${b-c.n<0?'<div class="warn">Not enough credits; the extra days would be leave without pay.</div>':''}${t==='VL'&&days<5&&days>=0?'<div class="warn">Vacation leave is usually filed at least 5 days ahead.</div>':''}`;
+    f.querySelector('#lgo').textContent=c.n>0?'Deduct '+num(c.n)+' day'+(c.n===1?'':'s'):'Deduct';f.querySelector('#lgo').disabled=!(c.n>0)};
+    f.addEventListener('input',up);f.addEventListener('change',e=>{if(e.target.id==='f_start'&&f.elements.end.value<e.target.value)f.elements.end.value=e.target.value;up()});up()});
+}
+function calc(fd){const a=fd.get('start'),b=fd.get('end');if(!a||!b||b<a)return{n:0,skip:[],bad:!!(a&&b)};const w=workDays(a,b);let n=w.days.length;
+  if(fd.get('h1')&&w.days.includes(a))n-=.5;if(a!==b&&fd.get('h2')&&w.days.includes(b))n-=.5;return{n:Math.max(0,n),skip:w.skip}}
+function holDlg(){
+  const p=prof(),yr=String(new Date().getFullYear());let H=hols().slice();
+  const list=()=>H.filter(h=>h[0]>=yr).sort((a,b)=>a[0].localeCompare(b[0])).map(h=>`<div><b style="white-space:nowrap">${esc(fmtD(h[0]))}</b><span>${esc(h[1])}</span><button type="button" class="ghost" data-hrm="${esc(h[0])}">Remove</button></div>`).join('')||'<div>No holidays listed</div>';
+  open(`<h2>Holidays</h2><p style="margin-top:0;color:var(--mute);font-size:14px">Days here are not counted when you apply for leave. The list follows the usual national holidays; add local ones (such as city holidays) and check each year's proclamation.</p><div class="hl" id="hl">${list()}</div>
+  <div class="two"><label>Date<input type="date" name="d" id="f_hd"></label><label>Name<input name="n" id="f_hn" maxlength="60" placeholder="e.g. City holiday"></label></div><div class="bt"><button type="button" class="ghost" id="fcancel">Cancel</button><button class="go">Save list</button></div>`,
+  fd=>{const d=fd.get('d'),n=fd.get('n').trim();if(d)H=H.filter(h=>h[0]!==d).concat([[d,n||'Holiday']]);putProfile({...p,holidays:H})},
+  f=>{wire(f);f.querySelector('#hl').addEventListener('click',e=>{const b=e.target.closest('[data-hrm]');if(b){H=H.filter(h=>h[0]!==b.dataset.hrm);f.querySelector('#hl').innerHTML=list()}})});
 }
 function adjDlg(code,dir){
   const p=prof();
@@ -376,12 +450,14 @@ $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(
 $('board').addEventListener('click',e=>{
   if(e.target.id==='showDone'){S.showDone=true;renderTasks();return}
   const cb=e.target.closest('[data-done]');
-  if(cb){const id=cb.dataset.done,t=S.tasks.get(id);if(!t)return;const dn=cb.checked;put('tasks',id,{...t,status:dn?'done':(t.prev||'pending'),prev:dn?t.status:'',doneOn:dn?todayS():''});return}
+  if(cb){const id=cb.dataset.done,t=S.tasks.get(id);if(!t)return;const dn=cb.checked;saveTask(id,{...t,status:dn?'done':(t.prev||'pending'),prev:dn?t.status:'',doneOn:dn?todayS():''},t);return}
   const c=e.target.closest('.t');if(c)taskDlg(c.dataset.id);
 });
 $('lv').addEventListener('click',e=>{const b=e.target.closest('[data-adj]');if(b)adjDlg(b.dataset.adj,+b.dataset.dir)});
 $('ledger').addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(b)del('ledger',b.dataset.dl)});
-$('fileLeave').onclick=()=>adjDlg('VL',-1);
+$('fileLeave').onclick=()=>leaveDlg('VL',false);
+$('holBtn').onclick=holDlg;
+$('remind').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(b){leaveDlg(b.dataset.plan,b.dataset.plan==='VL');return}if(e.target.id==='rhide'){try{localStorage.setItem('sdo-remind-hide',todayS())}catch(er){}$('remind').hidden=true}});
 $('addType').onclick=typeDlg;
 $('accrue').onclick=()=>{const n=new Date(),mk=n.getFullYear()+'-'+pad(n.getMonth()+1),lab='Monthly accrual, '+MON[n.getMonth()]+' '+n.getFullYear();['VL','SL'].forEach((c,i)=>put('ledger',uid(),{type:c,days:1.25,date:todayS(),note:lab,kind:'accrual',month:mk,at:Date.now()+i}))};
 function route(){const lv=location.hash==='#leave';$('vTasks').hidden=lv;$('vLeave').hidden=!lv;$('nTasks').toggleAttribute('aria-current',!lv);$('nLeave').toggleAttribute('aria-current',lv);requestAnimationFrame(()=>{drawTrend();drawLeave()})}
